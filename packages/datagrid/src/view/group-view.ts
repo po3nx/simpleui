@@ -27,6 +27,29 @@ export interface GroupViewOptions<T extends object> {
   readonly keyOf: (row: T) => string | number;
 }
 
+const groupCache = new WeakMap<
+  readonly object[],
+  Map<string, readonly GroupNode<never>[]>
+>();
+
+function cachedGroups<T extends object>(
+  rows: readonly T[],
+  groupBy: readonly string[],
+  grouping: GroupOptions | undefined,
+): readonly GroupNode<T>[] {
+  const key = `${groupBy.join('\u0000')}|${String(grouping?.maxGroupCount ?? '')}`;
+  let cache = groupCache.get(rows);
+  if (!cache) {
+    cache = new Map();
+    groupCache.set(rows, cache);
+  }
+  const existing = cache.get(key);
+  if (existing) return existing as unknown as readonly GroupNode<T>[];
+  const created = groupRows(rows, groupBy, grouping);
+  cache.set(key, created as unknown as readonly GroupNode<never>[]);
+  return created;
+}
+
 export function buildGroupEntries<T extends object>(
   rows: readonly T[],
   options: GroupViewOptions<T>,
@@ -35,7 +58,7 @@ export function buildGroupEntries<T extends object>(
   if (groupBy.length === 0) {
     return rows.map((row) => ({ type: 'row', row }));
   }
-  const groups = groupRows(rows, groupBy, options.grouping);
+  const groups = cachedGroups(rows, groupBy, options.grouping);
   const expanded =
     options.expandedGroups instanceof Set
       ? options.expandedGroups
