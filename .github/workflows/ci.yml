@@ -132,6 +132,8 @@ jobs:
         run: pnpm build
       - name: Browser mode test + component coverage
         run: pnpm test:browser:coverage
+      - name: Benchmark DataGrid 100k
+        run: RUN_PERF=1 pnpm exec vitest run --project browser test/browser/perf-benchmark.browser.test.ts
 
   e2e:
     name: E2E Chromium (shard ${{ matrix.shard }}/2)

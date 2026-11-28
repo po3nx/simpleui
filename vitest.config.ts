@@ -39,6 +39,8 @@ export default defineConfig({
           __VUE_OPTIONS_API__: 'true',
           __VUE_PROD_DEVTOOLS__: 'false',
           __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
+          __RUN_PERF__: JSON.stringify(process.env['RUN_PERF'] === '1'),
+          __CI__: JSON.stringify(Boolean(process.env['CI'])),
         },
       },
     ],
