@@ -137,6 +137,18 @@ class VanillaDataGridImpl implements VanillaDataGrid {
       ...(this.#options.onGroupToggle
         ? { onGroupToggle: this.#options.onGroupToggle }
         : {}),
+      ...(this.#options.masterDetail
+        ? { masterDetail: this.#options.masterDetail }
+        : {}),
+      ...(this.#options.rowTemplate
+        ? { rowTemplate: this.#options.rowTemplate }
+        : {}),
+      ...(this.#options.groupTemplate
+        ? { groupTemplate: this.#options.groupTemplate }
+        : {}),
+      ...(this.#options.groupSummaryItems
+        ? { groupSummaryItems: this.#options.groupSummaryItems }
+        : {}),
       focus: createFocusModel<RowRecord>({
         state: this.#state,
         columns: this.#columns,

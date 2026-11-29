@@ -270,6 +270,18 @@ class VueGridController {
       isSelected: (row) => view.isSelectedKey(keyOf(row)) ?? false,
       selectionChanges: (listener) =>
         view.subscribeSelection(listener) ?? (() => {}),
+      ...(this.#props.masterDetail
+        ? { masterDetail: this.#props.masterDetail }
+        : {}),
+      ...(this.#props.rowTemplate
+        ? { rowTemplate: this.#props.rowTemplate }
+        : {}),
+      ...(this.#props.groupTemplate
+        ? { groupTemplate: this.#props.groupTemplate }
+        : {}),
+      ...(this.#props.groupSummaryItems
+        ? { groupSummaryItems: this.#props.groupSummaryItems }
+        : {}),
       focus,
       liveElement: view.liveElement,
       rtl: this.#props.rtl === true,

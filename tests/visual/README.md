@@ -15,6 +15,7 @@ pnpm test:visual:update                # tulis baseline (wajib di-review!)
   font berbeda antar OS; jangan salin baseline antar platform.
 - **DILARANG** menerima update baseline otomatis tanpa inspeksi. Setiap
   perubahan baseline harus dijelaskan di PR (apa yang berubah dan mengapa).
-- Skenario bertambah bersama komponen: demo 10.000 baris (light/dark/
-  high-contrast, scroll) dan DataGrid (`grid.spec.ts`: light/dark/high-contrast,
-  hasil search, layout sempit+scroll horizontal).
+- Demo 10.000 baris (light/dark/high-contrast, scroll).
+- DataGrid `grid.spec.ts`: **12 skenario × 3 tema** (basic, selection, filter
+  row, header filter, grouping collapsed/expanded, master-detail, editing, RTL,
+  narrow scroll, empty, halaman 2) = **36 baseline**.
