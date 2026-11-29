@@ -207,6 +207,18 @@ class AngularGridController {
       isSelected: (row) => view.isSelectedKey(keyOf(row)) ?? false,
       selectionChanges: (listener) =>
         view.subscribeSelection(listener) ?? (() => {}),
+      ...(this.#inputs.masterDetail
+        ? { masterDetail: this.#inputs.masterDetail }
+        : {}),
+      ...(this.#inputs.rowTemplate
+        ? { rowTemplate: this.#inputs.rowTemplate }
+        : {}),
+      ...(this.#inputs.groupTemplate
+        ? { groupTemplate: this.#inputs.groupTemplate }
+        : {}),
+      ...(this.#inputs.groupSummaryItems
+        ? { groupSummaryItems: this.#inputs.groupSummaryItems }
+        : {}),
       focus,
       liveElement: view.liveElement,
       rtl: this.#inputs.rtl === true,

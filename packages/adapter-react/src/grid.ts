@@ -210,6 +210,18 @@ class ReactGridController<T extends object> {
       ...(this.#props.onGroupToggle
         ? { onGroupToggle: this.#props.onGroupToggle }
         : {}),
+      ...(this.#props.masterDetail
+        ? { masterDetail: this.#props.masterDetail }
+        : {}),
+      ...(this.#props.rowTemplate
+        ? { rowTemplate: this.#props.rowTemplate }
+        : {}),
+      ...(this.#props.groupTemplate
+        ? { groupTemplate: this.#props.groupTemplate }
+        : {}),
+      ...(this.#props.groupSummaryItems
+        ? { groupSummaryItems: this.#props.groupSummaryItems }
+        : {}),
       focus: focus as never,
       liveElement: view.liveElement,
       rtl: this.#props.rtl === true,

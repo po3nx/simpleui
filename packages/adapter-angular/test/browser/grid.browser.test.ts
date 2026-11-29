@@ -271,3 +271,30 @@ describe('Angular adapter — dispose 100x', () => {
     tracker.dispose();
   });
 });
+
+describe('Angular adapter — props renderer lanjutan', () => {
+  it('menerima masterDetail/template/groupSummary', async () => {
+    const harness = await mount({
+      columns: [
+        { dataField: 'city', caption: 'Kota' },
+        { dataField: 'name', caption: 'Nama' },
+      ],
+      rows: [
+        { id: 1, city: 'Jakarta', name: 'Ani' },
+        { id: 2, city: 'Jakarta', name: 'Budi' },
+      ],
+      keyExpr: 'id',
+      groupBy: ['city'],
+      groupSummaryItems: [{ column: 'name', summaryType: 'count' }],
+      masterDetail: { enabled: true, load: async () => 'detail' },
+      rowTemplate: (element: HTMLElement) => {
+        element.textContent = 'row';
+      },
+      groupTemplate: (element: HTMLElement) => {
+        element.textContent = 'group';
+      },
+    });
+    expect(harness.host.querySelector('[role="grid"]')).not.toBeNull();
+    harness.destroy();
+  });
+});

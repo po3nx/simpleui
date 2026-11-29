@@ -38,15 +38,21 @@
         { dataField: 'total', caption: 'Total', dataType: 'number' },
         { dataField: 'active', caption: 'Aktif', dataType: 'boolean' },
       ];
-      const baseRows = Array.from({ length: 42 }, (_, index) => ({
-        id: index + 1,
-        name: `Karyawan ${String(index + 1).padStart(2, '0')}`,
-        city: ['Jakarta', 'Bandung', 'Surabaya'][index % 3],
-        total: (index + 1) * 37,
-        active: index % 2 === 0,
-      }));
+      const params = new URLSearchParams(location.search);
+      const empty = params.get('empty') === '1';
+      const group = params.get('group');
+      const detail = params.get('detail') === '1';
+      const baseRows = empty
+        ? []
+        : Array.from({ length: 42 }, (_, index) => ({
+            id: index + 1,
+            name: `Karyawan ${String(index + 1).padStart(2, '0')}`,
+            city: ['Jakarta', 'Bandung', 'Surabaya'][index % 3],
+            total: (index + 1) * 37,
+            active: index % 2 === 0,
+          }));
 
-      const rtl = new URLSearchParams(location.search).get('rtl') === '1';
+      const rtl = params.get('rtl') === '1';
       if (rtl) document.documentElement.dir = 'rtl';
 
       let query = '';
@@ -148,6 +154,24 @@
           keyExpr: 'id',
           selectionMode: 'multiple',
           rtl,
+          ...(group
+            ? {
+                groupBy: [group],
+                expandedGroups: [],
+                groupSummaryItems: [{ column: 'total', summaryType: 'sum' }],
+              }
+            : {}),
+          ...(detail
+            ? {
+                masterDetail: {
+                  enabled: true,
+                  load: async (row) => `Detail untuk ${row.name}`,
+                  template: (element, context) => {
+                    element.textContent = String(context.data);
+                  },
+                },
+              }
+            : {}),
           editing: {
             mode: 'cell',
             commitOnBlur: true,
@@ -201,6 +225,24 @@
         keyExpr: 'id',
         selectionMode: 'multiple',
         rtl,
+        ...(group
+          ? {
+              groupBy: [group],
+              expandedGroups: [],
+              groupSummaryItems: [{ column: 'total', summaryType: 'sum' }],
+            }
+          : {}),
+        ...(detail
+          ? {
+              masterDetail: {
+                enabled: true,
+                load: async (row) => `Detail untuk ${row.name}`,
+                template: (element, context) => {
+                  element.textContent = String(context.data);
+                },
+              },
+            }
+          : {}),
         editing: {
           mode: 'cell',
           commitOnBlur: true,

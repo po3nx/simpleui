@@ -260,3 +260,24 @@ describe('React adapter — dispose 100x StrictMode', () => {
     tracker.dispose();
   });
 });
+
+describe('React adapter — props renderer lanjutan', () => {
+  it('menerima masterDetail/template/groupSummary', async () => {
+    const harness = render({
+      columns: COLUMNS,
+      rows: ROWS,
+      groupBy: ['name'],
+      groupSummaryItems: [{ column: 'total', summaryType: 'sum' }],
+      masterDetail: { enabled: true, load: async () => 'detail' },
+      rowTemplate: (element) => {
+        element.textContent = 'row';
+      },
+      groupTemplate: (element) => {
+        element.textContent = 'group';
+      },
+    });
+    await harness.mount();
+    expect(harness.container.querySelector('[role="grid"]')).not.toBeNull();
+    await harness.unmount();
+  });
+});

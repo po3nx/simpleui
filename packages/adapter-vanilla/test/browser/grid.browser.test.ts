@@ -302,3 +302,41 @@ describe('vanilla adapter — grouping', () => {
     host.remove();
   });
 });
+
+describe('vanilla adapter — props renderer lanjutan', () => {
+  it('meneruskan masterDetail/template/groupSummary tanpa error', () => {
+    const host = document.createElement('div');
+    host.style.width = '600px';
+    host.style.height = '300px';
+    document.body.append(host);
+    const grid = createDataGrid(host, {
+      columns: [
+        { dataField: 'city', caption: 'Kota' },
+        { dataField: 'name', caption: 'Nama' },
+      ],
+      rows: [
+        { id: 1, city: 'Jakarta', name: 'Ani' },
+        { id: 2, city: 'Jakarta', name: 'Budi' },
+      ],
+      keyExpr: 'id',
+      groupBy: ['city'],
+      groupSummaryItems: [{ column: 'name', summaryType: 'count' }],
+      masterDetail: {
+        enabled: true,
+        load: async () => 'detail',
+        template: (element) => {
+          element.textContent = 'detail';
+        },
+      },
+      rowTemplate: (element, context) => {
+        element.textContent = context.row.name;
+      },
+      groupTemplate: (element) => {
+        element.textContent = 'grup';
+      },
+    });
+    expect(host.querySelector('[role="grid"]')).not.toBeNull();
+    grid.destroy();
+    host.remove();
+  });
+});
