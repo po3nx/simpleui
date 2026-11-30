@@ -1,5 +1,67 @@
 # @simpleui/core
 
+## 1.0.0
+
+### Major Changes
+
+- f5066ec: SimpleUI 1.0.0-rc.0: API publik pertama untuk core, theme, DataGrid, dan empat
+  adapter (React 19, Vue 3.5, Angular 22, vanilla). Menyertakan model/data,
+  virtualisasi, editing/validasi, grouping, master-detail, export CSV/XLSX,
+  print, RTL, aksesibilitas, keamanan, dokumentasi 40 demo, dan API report.
+
+### Minor Changes
+
+- 597b067: Modul aksesibilitas: `RovingTabindex`, `FocusTrap` dan `getFocusable`,
+  `Announcer` dengan throttle dan satu live region per instance, serta helper
+  keyboard murni `nextIndex`, `isNavigationKey`, `isActivationKey`, `isEscapeKey`.
+- 7107e68: Kernel komponen: `ComponentKernel` dengan lifecycle eksplisit
+  (create → mount → render → dispose), opsi yang divalidasi, event bertipe lewat
+  `Emitter`, dan pembersihan resource lewat `DisposableBag`. Menambahkan
+  `SimpleUIError` dengan kode stabil `SUI-CORE-001..003`, `mergeOptions`, dan
+  `isDevMode`.
+- ce46aa3: Data layer: `ArrayStore`, `CustomStore`, `CachedStore` (LRU + TTL + dedupe +
+  invalidasi), pipeline query lokal (filter AST tertutup, sort stabil, paging,
+  agregasi), helper timeout/abort, serta `DataError` dengan kode
+  `SUI-DATA-001…010`.
+- 7e0aaac: Utilitas DOM: `createElement`, `setAttributes` (menolak handler `on*` dan URL
+  `javascript:`), `classNames`, `toggleClass`, `setStyle`/`setStyles` lewat CSSOM,
+  `getScrollParent`, dan `scrollIntoViewIfNeeded`.
+- c41c117: Layanan locale (`createLocaleService`) dengan katalog pesan default, plural via
+  `Intl.PluralRules`, format angka/tanggal/mata uang yang di-cache, deteksi arah
+  RTL, dan pseudo-locale `en-XA`. Menambahkan `formatMessage`, `resolvePlural`,
+  `isRtlLocale`, `getDirection`, dan kode error `SUI-I18N-001`.
+- c0bba44: Layout service (`createLayoutService`, `measureElement`) berbasis ResizeObserver
+  dengan observer yang dapat di-inject, pengiriman ukuran awal, dedupe perubahan,
+  fallback tanpa ResizeObserver, dan pembersihan menyeluruh lewat `dispose()`.
+- 73200c8: `sanitizeHtmlWithConfig` + tipe `SanitizerConfig` untuk konten first-party yang
+  membutuhkan allowlist lebih luas (dipakai situs dokumentasi). `sanitizeHtml`
+  publik tetap memakai allowlist tetap agar consumer tidak dapat melonggarkannya.
+- 8feb290: Utilitas keamanan: `safeMerge` (anti prototype pollution, kedalaman terbatas),
+  `safeUrl`/`safeImageUrl` (allowlist protokol, tolak userinfo & karakter
+  kontrol), `sanitizeHtml`/`createSanitizer` (allowlist tetap, gagal tertutup
+  tanpa DOM), `escapeCsvCell`/`toCsv` (anti formula injection), serta
+  `SecurityError` dengan kode `SUI-SEC-001/002`.
+- 01847a8: Reactive store (`createStore`) dengan `transaction` dan `subscribe`, selector
+  memoized (`createSelector`), serta scheduler render/notifikasi
+  (`createScheduler`, `yieldToMain`).
+- 168d2d7: Template bridge: kontrak `TemplateContext`/`TemplateHandle`/`TemplateRenderer`,
+  `createTemplateBridge` untuk template vanilla (callback) maupun handle adapter,
+  dengan pelacakan handle, dispose idempoten, dan isolasi error template.
+- 9a3aa36: Virtualizer (`Virtualizer`, `createVirtualizer`) untuk daftar besar: rentang
+  render dengan overscan, `scrollToIndex` dengan perataan, `indexAt`/`offsetOf`,
+  notifikasi perubahan rentang, plus benchmark 100.000 baris.
+
+### Patch Changes
+
+- f5066ec: Sinkronkan konstanta `VERSION`/`*_VERSION` dengan `1.0.0-rc.0`; tambahkan
+  pemeriksaan CI `check:versions` dan API report final.
+- 757c40d: Perbaikan performa filter teks: locale collator di-cache per instance, bukan
+  dipanggil `resolvedOptions()` untuk setiap sel. Filter 100.000 baris turun dari
+  ~248 ms menjadi ~12 ms.
+- 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
+  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  package tidak terpublish sebagai restricted.
+
 ## 1.0.0-rc.0
 
 ### Major Changes

@@ -31,7 +31,15 @@ export const DOCS_SANITIZER_CONFIG: SanitizerConfig = {
     'th',
     'td',
   ],
-  allowedAttributes: ['href', 'title', 'target', 'rel', 'class', 'id'],
+  allowedAttributes: [
+    'href',
+    'title',
+    'target',
+    'rel',
+    'class',
+    'id',
+    'tabindex',
+  ],
   allowedProtocols: ['https:', 'http:', 'mailto:', 'tel:'],
 };
 
@@ -39,5 +47,7 @@ export const DOCS_SANITIZER_CONFIG: SanitizerConfig = {
 export function renderMarkdown(markdown: string): string {
   const parsed = marked.parse(markdown, { async: false, gfm: true });
   const html = typeof parsed === 'string' ? parsed : String(parsed);
-  return sanitizeHtmlWithConfig(html, DOCS_SANITIZER_CONFIG);
+  // Blok kode yang dapat scroll harus fokusabel (WCAG 2.1.1).
+  const focusable = html.replace(/<pre>/g, '<pre tabindex="0">');
+  return sanitizeHtmlWithConfig(focusable, DOCS_SANITIZER_CONFIG);
 }

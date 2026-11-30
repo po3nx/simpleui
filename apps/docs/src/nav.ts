@@ -1,4 +1,5 @@
 import aksesibilitas from '../content/aksesibilitas.md?raw';
+import cdn from '../content/cdn.md?raw';
 import contoh from '../content/contoh.md?raw';
 import datagridA11y from '../content/datagrid-a11y.md?raw';
 import datagridApi from '../content/datagrid-api.md?raw';
@@ -27,6 +28,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { slug: 'pengantar', title: 'Pengantar', markdown: pengantar },
       { slug: 'instalasi', title: 'Instalasi', markdown: instalasi },
       { slug: 'upgrade', title: 'Upgrade & Kompatibilitas', markdown: upgrade },
+      { slug: 'cdn', title: 'CDN & Script Tag', markdown: cdn },
     ],
   },
   {

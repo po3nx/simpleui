@@ -1,6 +1,6 @@
 {
   "name": "@simpleui/vue",
-  "version": "1.0.0-rc.0",
+  "version": "1.0.0",
   "description": "Vue 3 adapter for SimpleUI",
   "license": "Apache-2.0",
   "type": "module",

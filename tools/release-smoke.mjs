@@ -193,6 +193,24 @@ assert(
   'CSS tema tidak lengkap',
 );
 
+const adapterArtifacts = [
+  ['@simpleui/react', 'dist/index.js', 'DataGrid'],
+  ['@simpleui/vue', 'dist/index.js', 'DataGrid'],
+  ['@simpleui/angular', 'dist/index.js', 'DataGridComponent'],
+  ['@simpleui/vanilla', 'dist/index.js', 'createDataGrid'],
+  ['@simpleui/vanilla', 'dist/simpleui-vanilla.umd.js', 'SimpleUI'],
+];
+for (const [name, file, marker] of adapterArtifacts) {
+  const content = await readFile(
+    path.join(APP, 'node_modules', name, file),
+    'utf8',
+  );
+  assert(
+    content.includes(marker),
+    `${name}/${file}: ${marker} tidak ditemukan`,
+  );
+}
+
 console.log(
-  `\nRelease smoke lulus: ${packages.length} tarball, instalasi bersih, API publik berjalan.`,
+  `\nRelease smoke lulus: ${packages.length} tarball, instalasi bersih, API publik + 4 adapter berjalan.`,
 );

@@ -11,6 +11,7 @@ const DOCS_PAGES = [
   'pengantar',
   'instalasi',
   'upgrade',
+  'cdn',
   'tema',
   'aksesibilitas',
   'contoh',

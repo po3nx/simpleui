@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+/* global fetch */
+/**
+ * Verifikasi artefak CDN setelah publish (DG-089).
+ * Memakai versi dari package.json; jalankan setelah `npm publish` sukses.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const version = JSON.parse(
+  readFileSync(path.join(ROOT, 'packages/core/package.json'), 'utf8'),
+).version;
+const urls = [
+  `https://unpkg.com/@simpleui/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
+  `https://cdn.jsdelivr.net/npm/@simpleui/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
+  `https://cdn.jsdelivr.net/npm/@simpleui/theme@${version}/dist/index.css`,
+  `https://cdn.jsdelivr.net/npm/@simpleui/datagrid@${version}/dist/styles.css`,
+];
+
+async function check(url) {
+  const response = await fetch(url, { redirect: 'follow' });
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  const body = await response.text();
+  if (body.length === 0) throw new Error(`${url}: body kosong`);
+  if (url.endsWith('.js') && !body.includes('SimpleUI')) {
+    throw new Error(`${url}: global SimpleUI tidak ditemukan`);
+  }
+  console.log(`OK ${url}`);
+}
+
+for (const url of urls) await check(url);
+console.log(`CDN OK untuk ${version}`);

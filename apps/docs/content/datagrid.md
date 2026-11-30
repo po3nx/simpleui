@@ -1,6 +1,6 @@
 # DataGrid
 
-DataGrid SimpleUI adalah grid enterprise tanpa framework: virtualisasi baris dan
+DataGrid SimpleUI **1.0.0** adalah grid enterprise tanpa framework: virtualisasi baris dan
 kolom, sorting, filtering, grouping, summary, editing, master-detail, RTL,
 export, dan aksesibilitas keyboard/screen reader.
 
