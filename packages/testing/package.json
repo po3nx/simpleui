@@ -53,5 +53,14 @@
     "vitest": {
       "optional": true
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/po3nx/simpleui.git",
+    "directory": "packages/testing"
+  },
+  "homepage": "https://github.com/po3nx/simpleui#readme",
+  "bugs": {
+    "url": "https://github.com/po3nx/simpleui/issues"
   }
 }
