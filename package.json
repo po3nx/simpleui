@@ -46,7 +46,10 @@
     "check:ssr": "node tools/check-ssr.mjs",
     "a11y:harness": "A11Y_HARNESS=1 STATIC_ROOT=. PORT=4176 node tools/serve-static.mjs",
     "test:browser:coverage": "BROWSER_COVERAGE=1 vitest run --project browser --coverage",
-    "bench:datagrid": "RUN_PERF=1 vitest run --project browser test/browser/perf-benchmark.browser.test.ts"
+    "bench:datagrid": "RUN_PERF=1 vitest run --project browser test/browser/perf-benchmark.browser.test.ts",
+    "api:report": "node tools/api-report.mjs",
+    "api:report:check": "node tools/api-report.mjs --check",
+    "check:versions": "node tools/check-versions.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

@@ -16,3 +16,7 @@ pnpm-debug.log*
 # Artefak benchmark yang di-generate
 apps/benchmarks/bench-report.md
 apps/benchmarks/bench-report.json
+
+# Laporan API yang di-generate
+tools/api-report.mjs
+reports/

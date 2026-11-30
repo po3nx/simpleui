@@ -1,5 +1,8 @@
 # DataGrid API Reference
 
+Berlaku untuk **1.0.0-rc.0**. Laporan permukaan API lengkap ada di
+`reports/api-report.md`.
+
 Semua opsi di bawah tersedia di `createDataGrid(container, options)` (vanilla)
 dan prop adapter React/Vue/Angular dengan nama yang sama.
 

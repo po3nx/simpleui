@@ -1,9 +1,9 @@
 # Upgrade & Kompatibilitas
 
-SimpleUI belum pernah merilis versi stabil. Seluruh paket masih `0.0.0` dan
-rilis pertama adalah **1.0.0-rc.0**; karena itu tidak ada API 0.x stabil yang
-harus dipertahankan. Halaman ini menjelaskan persiapan menuju RC dan perilaku
-yang perlu diperiksa saat mengadopsi versi RC.
+SimpleUI belum pernah merilis versi stabil. Rilis kandidat pertama adalah
+**1.0.0-rc.0**; karena itu tidak ada API 0.x stabil yang harus dipertahankan.
+Halaman ini menjelaskan matriks kompatibilitas dan perilaku yang perlu
+diperiksa saat mengadopsi versi RC.
 
 ## Matriks kompatibilitas
 
