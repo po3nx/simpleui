@@ -43,5 +43,14 @@
     "typescript": "catalog:",
     "vitest": "catalog:",
     "vue": "3.5.46"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/po3nx/simpleui.git",
+    "directory": "packages/adapter-vue"
+  },
+  "homepage": "https://github.com/po3nx/simpleui#readme",
+  "bugs": {
+    "url": "https://github.com/po3nx/simpleui/issues"
   }
 }

@@ -47,5 +47,14 @@
     "react-dom": "19.3.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/po3nx/simpleui.git",
+    "directory": "packages/adapter-react"
+  },
+  "homepage": "https://github.com/po3nx/simpleui#readme",
+  "bugs": {
+    "url": "https://github.com/po3nx/simpleui/issues"
   }
 }

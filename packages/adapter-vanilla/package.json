@@ -48,5 +48,14 @@
     "@simpleuijs/testing": "workspace:*"
   },
   "unpkg": "./dist/simpleui-vanilla.umd.js",
-  "jsdelivr": "./dist/simpleui-vanilla.umd.js"
+  "jsdelivr": "./dist/simpleui-vanilla.umd.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/po3nx/simpleui.git",
+    "directory": "packages/adapter-vanilla"
+  },
+  "homepage": "https://github.com/po3nx/simpleui#readme",
+  "bugs": {
+    "url": "https://github.com/po3nx/simpleui/issues"
+  }
 }

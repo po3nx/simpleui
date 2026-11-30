@@ -36,5 +36,14 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/po3nx/simpleui.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/po3nx/simpleui#readme",
+  "bugs": {
+    "url": "https://github.com/po3nx/simpleui/issues"
   }
 }
