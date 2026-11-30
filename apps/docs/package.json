@@ -15,7 +15,7 @@
   "dependencies": {
     "@simpleui/core": "workspace:*",
     "@simpleui/theme": "workspace:*",
-    "marked": "16.4.1"
+    "marked": "18.3.0"
   },
   "devDependencies": {
     "typescript": "catalog:",
