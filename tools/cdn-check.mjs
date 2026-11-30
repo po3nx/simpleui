@@ -13,9 +13,11 @@ const version = JSON.parse(
 ).version;
 const urls = [
   `https://unpkg.com/@simpleuijs/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
+  `https://unpkg.com/@simpleuijs/datagrid@${version}/dist/styles.css`,
   `https://cdn.jsdelivr.net/npm/@simpleuijs/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
   `https://cdn.jsdelivr.net/npm/@simpleuijs/theme@${version}/dist/index.css`,
-  `https://cdn.jsdelivr.net/npm/@simpleuijs/datagrid@${version}/dist/styles.css`,
+  // jsDelivr mengekspos CSS sebagai berkas .min.css; styles.css mentah 404.
+  `https://cdn.jsdelivr.net/npm/@simpleuijs/datagrid@${version}/dist/styles.min.css`,
 ];
 
 async function check(url) {
