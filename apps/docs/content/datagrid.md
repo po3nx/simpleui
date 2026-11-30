@@ -13,8 +13,8 @@ Vue, dan Angular.
 ## Mulai cepat
 
 ```ts
-import { createDataGrid } from '@simpleui/vanilla';
-import '@simpleui/datagrid/styles.css';
+import { createDataGrid } from '@simpleuijs/vanilla';
+import '@simpleuijs/datagrid/styles.css';
 
 createDataGrid(document.querySelector('#grid'), {
   columns: [
@@ -42,6 +42,6 @@ createDataGrid(document.querySelector('#grid'), {
 | Master-detail | `masterDetail.enabled/load/template`             |
 | Fixed & band  | `fixed: start \| end`, `columns.children`        |
 | Export        | `exportCsv`, `exportExcel`, `printGrid`          |
-| Tema          | `@simpleui/theme` light/dark/high-contrast       |
+| Tema          | `@simpleuijs/theme` light/dark/high-contrast     |
 
 Lihat [API Reference](#/datagrid-api) dan [Panduan aksesibilitas](#/datagrid-a11y).

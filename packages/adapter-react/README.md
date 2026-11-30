@@ -1,11 +1,11 @@
-# @simpleui/react
+# @simpleuijs/react
 
 Adapter React untuk SimpleUI. **Tahap spike (FND-028)**: bridge lifecycle
 `mount`/`update`/`unmount` dengan render sinkron (`flushSync`) agar perilakunya
 dapat diuji melalui kontrak adapter.
 
 ```ts
-import { createReactBridge } from '@simpleui/react';
+import { createReactBridge } from '@simpleuijs/react';
 
 const bridge = createReactBridge();
 bridge.mount(container, { items: ['a', 'b'], label: 'daftar' });
@@ -20,8 +20,8 @@ bridge.unmount();
 ## DataGrid (DG-050)
 
 ```tsx
-import { DataGrid } from '@simpleui/react';
-import '@simpleui/datagrid/styles.css';
+import { DataGrid } from '@simpleuijs/react';
+import '@simpleuijs/datagrid/styles.css';
 
 <DataGrid
   columns={[{ dataField: 'name', caption: 'Nama' }]}

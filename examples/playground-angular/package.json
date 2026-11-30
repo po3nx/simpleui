@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/playground-angular",
+  "name": "@simpleuijs/playground-angular",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,9 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/angular": "workspace:*",
-    "@simpleui/core": "workspace:*",
-    "@simpleui/theme": "workspace:*"
+    "@simpleuijs/angular": "workspace:*",
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/theme": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

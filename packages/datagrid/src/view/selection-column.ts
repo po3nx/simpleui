@@ -1,4 +1,4 @@
-import type { Key, TemplateContext, TemplateRenderer } from '@simpleui/core';
+import type { Key, TemplateContext, TemplateRenderer } from '@simpleuijs/core';
 
 import type { ColumnState } from '../model/columns.js';
 

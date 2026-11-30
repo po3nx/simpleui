@@ -1,4 +1,4 @@
-import { ArrayStore } from '@simpleui/core';
+import { ArrayStore } from '@simpleuijs/core';
 import { describe, expect, it, vi } from 'vitest';
 import '../../src/styles/grid.css';
 import { normalizeColumnModel } from '../../src/model/columns.js';

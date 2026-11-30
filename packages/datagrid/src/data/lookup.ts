@@ -1,4 +1,4 @@
-import type { DataStore } from '@simpleui/core';
+import type { DataStore } from '@simpleuijs/core';
 
 /**
  * Lookup resolver DataGrid (DG-065): label cache dari store, batch load nilai,

@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/core",
+  "name": "@simpleuijs/core",
   "version": "1.0.0",
   "description": "Framework-agnostic runtime for SimpleUI",
   "license": "Apache-2.0",

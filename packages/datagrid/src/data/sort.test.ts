@@ -1,4 +1,4 @@
-import type { SortDescriptor } from '@simpleui/core';
+import type { SortDescriptor } from '@simpleuijs/core';
 import { describe, expect, it } from 'vitest';
 import { DataGridError } from '../errors.js';
 import { normalizeColumnModel } from '../model/columns.js';

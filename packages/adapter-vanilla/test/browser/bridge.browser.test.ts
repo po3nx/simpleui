@@ -1,4 +1,4 @@
-import { describeAdapterContract } from '@simpleui/testing/adapter';
+import { describeAdapterContract } from '@simpleuijs/testing/adapter';
 import { describe, expect, it } from 'vitest';
 import { createVanillaBridge, type BridgeOptions } from '../../src/index.js';
 

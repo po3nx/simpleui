@@ -1,5 +1,5 @@
 /*
- * Entry CSS @simpleui/theme.
+ * Entry CSS @simpleuijs/theme.
  *
  * Urutan layer dideklarasikan lebih dulu agar consumer dapat meng-override
  * tanpa !important (ADR-0010). Pernyataan @layer diizinkan sebelum @import.

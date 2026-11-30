@@ -1,4 +1,4 @@
-import { createElement } from '@simpleui/core';
+import { createElement } from '@simpleuijs/core';
 
 import type { DataGridStateSnapshot } from '../api/types.js';
 import type { GridStateStore } from '../model/state.js';

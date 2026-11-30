@@ -259,10 +259,10 @@ importers:
 
   apps/benchmarks:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@simpleui/testing':
+      '@simpleuijs/testing':
         specifier: workspace:*
         version: link:../../packages/testing
     devDependencies:
@@ -275,16 +275,16 @@ importers:
 
   apps/docs:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@simpleui/datagrid':
+      '@simpleuijs/datagrid':
         specifier: workspace:*
         version: link:../../packages/datagrid
-      '@simpleui/theme':
+      '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
-      '@simpleui/vanilla':
+      '@simpleuijs/vanilla':
         specifier: workspace:*
         version: link:../../packages/adapter-vanilla
       marked:
@@ -303,13 +303,13 @@ importers:
 
   examples/playground-angular:
     dependencies:
-      '@simpleui/angular':
+      '@simpleuijs/angular':
         specifier: workspace:*
         version: link:../../packages/adapter-angular
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@simpleui/theme':
+      '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
     devDependencies:
@@ -322,13 +322,13 @@ importers:
 
   examples/playground-react:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@simpleui/react':
+      '@simpleuijs/react':
         specifier: workspace:*
         version: link:../../packages/adapter-react
-      '@simpleui/theme':
+      '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
       react:
@@ -347,13 +347,13 @@ importers:
 
   examples/playground-vanilla:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@simpleui/theme':
+      '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
-      '@simpleui/vanilla':
+      '@simpleuijs/vanilla':
         specifier: workspace:*
         version: link:../../packages/adapter-vanilla
     devDependencies:
@@ -366,13 +366,13 @@ importers:
 
   examples/playground-vue:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@simpleui/theme':
+      '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
-      '@simpleui/vue':
+      '@simpleuijs/vue':
         specifier: workspace:*
         version: link:../../packages/adapter-vue
       vue:
@@ -394,10 +394,10 @@ importers:
       '@angular/core':
         specifier: ^22.0.0
         version: 22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
-      '@simpleui/datagrid':
+      '@simpleuijs/datagrid':
         specifier: workspace:*
         version: link:../datagrid
     devDependencies:
@@ -407,7 +407,7 @@ importers:
       '@angular/platform-browser':
         specifier: 22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))
-      '@simpleui/testing':
+      '@simpleuijs/testing':
         specifier: workspace:*
         version: link:../testing
       rxjs:
@@ -425,17 +425,17 @@ importers:
 
   packages/adapter-react:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
-      '@simpleui/datagrid':
+      '@simpleuijs/datagrid':
         specifier: workspace:*
         version: link:../datagrid
     devDependencies:
-      '@simpleui/testing':
+      '@simpleuijs/testing':
         specifier: workspace:*
         version: link:../testing
-      '@simpleui/vanilla':
+      '@simpleuijs/vanilla':
         specifier: workspace:*
         version: link:../adapter-vanilla
       '@types/react':
@@ -459,17 +459,17 @@ importers:
 
   packages/adapter-vanilla:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
-      '@simpleui/datagrid':
+      '@simpleuijs/datagrid':
         specifier: workspace:*
         version: link:../datagrid
       jquery:
         specifier: '>=3.7 <5'
         version: 4.1.0
     devDependencies:
-      '@simpleui/testing':
+      '@simpleuijs/testing':
         specifier: workspace:*
         version: link:../testing
       typescript:
@@ -481,14 +481,14 @@ importers:
 
   packages/adapter-vue:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
-      '@simpleui/datagrid':
+      '@simpleuijs/datagrid':
         specifier: workspace:*
         version: link:../datagrid
     devDependencies:
-      '@simpleui/testing':
+      '@simpleuijs/testing':
         specifier: workspace:*
         version: link:../testing
       '@vue/server-renderer':
@@ -506,7 +506,7 @@ importers:
 
   packages/charts:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -528,11 +528,11 @@ importers:
 
   packages/datagrid:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
-      '@simpleui/testing':
+      '@simpleuijs/testing':
         specifier: workspace:*
         version: link:../testing
       typescript:
@@ -550,7 +550,7 @@ importers:
 
   packages/pivotgrid:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -560,7 +560,7 @@ importers:
 
   packages/testing:
     dependencies:
-      '@simpleui/core':
+      '@simpleuijs/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:

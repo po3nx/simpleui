@@ -1,4 +1,4 @@
-import type { Key, KeyExpr } from '@simpleui/core';
+import type { Key, KeyExpr } from '@simpleuijs/core';
 
 import { DataGridError } from '../errors.js';
 

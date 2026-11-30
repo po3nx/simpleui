@@ -1,6 +1,6 @@
 import { act, createElement, StrictMode, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { createLeakTracker } from '@simpleui/testing';
+import { createLeakTracker } from '@simpleuijs/testing';
 import { describe, expect, it, vi } from 'vitest';
 import '../../../datagrid/src/styles/grid.css';
 import { DataGrid, type DataGridProps } from '../../src/index.js';

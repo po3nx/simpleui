@@ -10,7 +10,7 @@ Target: **WCAG 2.2 Level AA**.
 ## Contoh
 
 ```ts
-import { Announcer, RovingTabindex } from '@simpleui/core';
+import { Announcer, RovingTabindex } from '@simpleuijs/core';
 
 const announcer = new Announcer({ throttleMs: 150 });
 announcer.announce('3 baris dipilih');

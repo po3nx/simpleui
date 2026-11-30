@@ -1,10 +1,10 @@
-# @simpleui/vanilla
+# @simpleuijs/vanilla
 
 Adapter vanilla JavaScript/UMD untuk SimpleUI DataGrid.
 
 ```js
-import { createDataGrid } from '@simpleui/vanilla';
-import '@simpleui/datagrid/styles.css';
+import { createDataGrid } from '@simpleuijs/vanilla';
+import '@simpleuijs/datagrid/styles.css';
 
 const grid = createDataGrid(document.querySelector('#grid'), {
   columns: [{ dataField: 'name', caption: 'Nama' }],
@@ -25,7 +25,7 @@ grid.destroy();
 `dist/simpleui-vanilla.umd.js` (global `SimpleUI`) membundel core + datagrid:
 
 ```html
-<script src="https://unpkg.com/@simpleui/vanilla/dist/simpleui-vanilla.umd.js"></script>
+<script src="https://unpkg.com/@simpleuijs/vanilla/dist/simpleui-vanilla.umd.js"></script>
 <script>
   SimpleUI.createDataGrid(el, { columns, rows });
 </script>

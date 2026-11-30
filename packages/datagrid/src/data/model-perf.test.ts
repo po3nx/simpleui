@@ -1,4 +1,4 @@
-import { ArrayStore } from '@simpleui/core';
+import { ArrayStore } from '@simpleuijs/core';
 import { describe, expect, it } from 'vitest';
 import { applyGridFilter } from './filter.js';
 import { groupRows } from './grouping.js';

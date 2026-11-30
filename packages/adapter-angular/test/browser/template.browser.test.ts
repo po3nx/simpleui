@@ -1,4 +1,4 @@
-import { createTemplateBridge } from '@simpleui/core';
+import { createTemplateBridge } from '@simpleuijs/core';
 import { describe, expect, it } from 'vitest';
 import { createAngularBridge } from '../../src/index.js';
 

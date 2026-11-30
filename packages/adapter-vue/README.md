@@ -1,10 +1,10 @@
-# @simpleui/vue
+# @simpleuijs/vue
 
 Adapter Vue 3 untuk SimpleUI. **Tahap spike (FND-028)**: bridge lifecycle
 dengan state reaktif; `update` menunggu `nextTick` agar DOM sudah terbarui.
 
 ```ts
-import { createVueBridge } from '@simpleui/vue';
+import { createVueBridge } from '@simpleuijs/vue';
 
 const bridge = createVueBridge();
 bridge.mount(container, { items: ['a', 'b'] });
@@ -20,8 +20,8 @@ bridge.unmount();
 
 ```vue
 <script setup lang="ts">
-import { DataGrid } from '@simpleui/vue';
-import '@simpleui/datagrid/styles.css';
+import { DataGrid } from '@simpleuijs/vue';
+import '@simpleuijs/datagrid/styles.css';
 const sortBy = ref([]);
 </script>
 

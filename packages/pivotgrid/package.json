@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/pivotgrid",
+  "name": "@simpleuijs/pivotgrid",
   "version": "1.0.0",
   "description": "Cross-tab pivot grid for SimpleUI",
   "license": "Apache-2.0",
@@ -31,7 +31,7 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*"
+    "@simpleuijs/core": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:"

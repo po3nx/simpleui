@@ -12,7 +12,7 @@ import {
   describeGridParity,
   type GridHarness,
   type ParityOptions,
-} from '@simpleui/testing/grid-parity';
+} from '@simpleuijs/testing/grid-parity';
 import { DataGridComponent } from '../../src/index.js';
 
 function inputs(options: ParityOptions): Record<string, unknown> {

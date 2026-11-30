@@ -1,5 +1,5 @@
 import { createApp, defineComponent, h, nextTick, ref, type Slots } from 'vue';
-import { createLeakTracker } from '@simpleui/testing';
+import { createLeakTracker } from '@simpleuijs/testing';
 import { describe, expect, it } from 'vitest';
 import '../../../datagrid/src/styles/grid.css';
 import { DataGrid } from '../../src/index.js';

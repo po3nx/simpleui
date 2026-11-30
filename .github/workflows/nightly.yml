@@ -125,9 +125,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Build core
-        run: pnpm --filter @simpleui/core build
+        run: pnpm --filter @simpleuijs/core build
       - name: Benchmark
-        run: pnpm --filter @simpleui/benchmarks bench
+        run: pnpm --filter @simpleuijs/benchmarks bench
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

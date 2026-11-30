@@ -11,7 +11,7 @@ import {
   type Slots,
   type VNode,
 } from 'vue';
-import type { Key, SortDescriptor, TemplateRenderer } from '@simpleui/core';
+import type { Key, SortDescriptor, TemplateRenderer } from '@simpleuijs/core';
 
 import {
   createFocusModel,
@@ -27,7 +27,7 @@ import {
   type SummaryItem,
   type MasterDetailOptions,
   type GroupNode,
-} from '@simpleui/datagrid';
+} from '@simpleuijs/datagrid';
 
 /**
  * Adapter Vue DataGrid (DG-051): v-model untuk sort/page/selection dan slot

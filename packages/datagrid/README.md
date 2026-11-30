@@ -1,10 +1,10 @@
-# @simpleui/datagrid
+# @simpleuijs/datagrid
 
 DataGrid enterprise SimpleUI. Status: **DG-1 (model & data)** — kontrak API dan
 normalisasi opsi sudah tersedia; renderer menyusul DG-2.
 
 ```ts
-import { normalizeDataGridOptions } from '@simpleui/datagrid';
+import { normalizeDataGridOptions } from '@simpleuijs/datagrid';
 
 const options = normalizeDataGridOptions({
   dataSource: rows,
@@ -66,8 +66,8 @@ const options = normalizeDataGridOptions({
   korup/versi lebih baru sebagai `SUI-DG-008`. Selection tidak dipersistenkan.
 - Renderer skeleton: `createGridView` membentuk DOM grid (header sticky,
   viewport + spacer, footer, live region, RTL) — renderer baris menyusul.
-  Impor `@simpleui/datagrid/styles.css` untuk layout; semua warna/ukuran dari
-  token `@simpleui/theme`. Header sudah mendukung sort (klik/shift+klik,
+  Impor `@simpleuijs/datagrid/styles.css` untuk layout; semua warna/ukuran dari
+  token `@simpleuijs/theme`. Header sudah mendukung sort (klik/shift+klik,
   `aria-sort`, indikator multi-sort) dan penanda filter.
 - `createRowRenderer` memvirtualkan baris: hanya baris di viewport + overscan
   yang ada di DOM, node didaur ulang, `aria-rowindex` absolut, dan **scroll

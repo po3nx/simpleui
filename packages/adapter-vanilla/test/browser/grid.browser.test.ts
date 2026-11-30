@@ -1,4 +1,4 @@
-import { createLeakTracker } from '@simpleui/testing';
+import { createLeakTracker } from '@simpleuijs/testing';
 import { describe, expect, it, vi } from 'vitest';
 import '../../../datagrid/src/styles/grid.css';
 import {

@@ -1,5 +1,5 @@
 import { createElement, useEffect, useRef, type ReactElement } from 'react';
-import type { Key, SortDescriptor } from '@simpleui/core';
+import type { Key, SortDescriptor } from '@simpleuijs/core';
 import {
   createFocusModel,
   createGridView,
@@ -14,7 +14,7 @@ import {
   type SummaryItem,
   type MasterDetailOptions,
   type GroupNode,
-} from '@simpleui/datagrid';
+} from '@simpleuijs/datagrid';
 
 /**
  * Adapter React DataGrid (DG-050): StrictMode-safe, controlled props untuk

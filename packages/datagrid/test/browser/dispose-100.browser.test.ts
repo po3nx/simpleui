@@ -1,4 +1,4 @@
-import { createLeakTracker } from '@simpleui/testing';
+import { createLeakTracker } from '@simpleuijs/testing';
 import { describe, expect, it } from 'vitest';
 import '../../src/styles/grid.css';
 import { normalizeColumnModel } from '../../src/model/columns.js';

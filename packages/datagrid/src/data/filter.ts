@@ -4,7 +4,7 @@ import {
   validateFilter,
   type FilterExpression,
   type FilterOperator,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 import type { ColumnDataType } from '../api/types.js';
 import { DataGridError } from '../errors.js';

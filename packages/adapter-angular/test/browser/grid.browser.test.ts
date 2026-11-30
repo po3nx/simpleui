@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { createLeakTracker } from '@simpleui/testing';
+import { createLeakTracker } from '@simpleuijs/testing';
 import {
   ApplicationRef,
   createComponent,

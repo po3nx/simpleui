@@ -1,4 +1,4 @@
-# @simpleui/testing
+# @simpleuijs/testing
 
 ## 1.0.0
 
@@ -21,7 +21,7 @@
   deterministik (`createRows`, `createRowFactory`, `createColumns`,
   `SECURITY_PAYLOADS`), serta kontrak adapter
   (`describeAdapterContract`/`runAdapterContract`) untuk parity lintas framework.
-- fd8dc89: Parity harness adapter: `@simpleui/testing/grid-parity` dengan 10 skenario inti
+- fd8dc89: Parity harness adapter: `@simpleuijs/testing/grid-parity` dengan 10 skenario inti
   (mount/empty/update rows/columns, controlled sort/selection, page, destroy)
   yang dijalankan untuk setiap adapter. 30 skenario lanjutan masih menunggu
   fitur adapter diekspos.
@@ -31,7 +31,7 @@
 ### Patch Changes
 
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 - 72d9d49: Parity suite diperluas dari 10 menjadi 25 skenario inti (filter/search/context
   menu/RTL/header filter/keyboard/multi-sort/live region/dataset 1000/remount
@@ -52,7 +52,7 @@
 - Updated dependencies [01847a8]
 - Updated dependencies [168d2d7]
 - Updated dependencies [9a3aa36]
-  - @simpleui/core@1.0.0
+  - @simpleuijs/core@1.0.0
 
 ## 1.0.0-rc.0
 
@@ -75,7 +75,7 @@
   deterministik (`createRows`, `createRowFactory`, `createColumns`,
   `SECURITY_PAYLOADS`), serta kontrak adapter
   (`describeAdapterContract`/`runAdapterContract`) untuk parity lintas framework.
-- fd8dc89: Parity harness adapter: `@simpleui/testing/grid-parity` dengan 10 skenario inti
+- fd8dc89: Parity harness adapter: `@simpleuijs/testing/grid-parity` dengan 10 skenario inti
   (mount/empty/update rows/columns, controlled sort/selection, page, destroy)
   yang dijalankan untuk setiap adapter. 30 skenario lanjutan masih menunggu
   fitur adapter diekspos.
@@ -85,7 +85,7 @@
 ### Patch Changes
 
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 - 72d9d49: Parity suite diperluas dari 10 menjadi 25 skenario inti (filter/search/context
   menu/RTL/header filter/keyboard/multi-sort/live region/dataset 1000/remount
@@ -105,4 +105,4 @@
 - Updated dependencies [01847a8]
 - Updated dependencies [168d2d7]
 - Updated dependencies [9a3aa36]
-  - @simpleui/core@1.0.0-rc.0
+  - @simpleuijs/core@1.0.0-rc.0

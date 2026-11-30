@@ -1,5 +1,5 @@
 /**
- * @simpleui/datagrid — tipe publik (DG-002). Implementasi dimulai DG-010.
+ * @simpleuijs/datagrid — tipe publik (DG-002). Implementasi dimulai DG-010.
  */
 export const DATAGRID_VERSION = '1.0.0';
 

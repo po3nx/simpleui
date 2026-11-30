@@ -1,4 +1,4 @@
-import type { DataStore, LoadOptions, LoadResult } from '@simpleui/core';
+import type { DataStore, LoadOptions, LoadResult } from '@simpleuijs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { createGridStateStore } from '../model/state.js';
 import { createDataController } from './data-controller.js';

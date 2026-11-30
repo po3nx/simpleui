@@ -1,4 +1,4 @@
-import type { Key } from '@simpleui/core';
+import type { Key } from '@simpleuijs/core';
 
 /**
  * Validation engine DataGrid (DG-064): aturan per kolom sync/async, validasi

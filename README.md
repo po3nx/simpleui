@@ -101,7 +101,7 @@ Situs dokumentasi ada di `apps/docs`:
 
 ```bash
 pnpm build
-pnpm --filter @simpleui/docs dev
+pnpm --filter @simpleuijs/docs dev
 ```
 
 Isinya: pengantar, instalasi, **upgrade & kompatibilitas**, tema/token,

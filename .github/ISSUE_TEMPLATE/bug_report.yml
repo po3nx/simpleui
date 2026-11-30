@@ -29,7 +29,7 @@ body:
     id: versi
     attributes:
       label: Versi paket
-      placeholder: '@simpleui/core 0.0.0'
+      placeholder: '@simpleuijs/core 0.0.0'
     validations:
       required: true
   - type: input

@@ -1,4 +1,4 @@
-import { ArrayStore, type Key } from '@simpleui/core';
+import { ArrayStore, type Key } from '@simpleuijs/core';
 import { describe, expectTypeOf, it } from 'vitest';
 import type {
   ColumnOptions,

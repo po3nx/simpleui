@@ -12,10 +12,10 @@ const version = JSON.parse(
   readFileSync(path.join(ROOT, 'packages/core/package.json'), 'utf8'),
 ).version;
 const urls = [
-  `https://unpkg.com/@simpleui/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
-  `https://cdn.jsdelivr.net/npm/@simpleui/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
-  `https://cdn.jsdelivr.net/npm/@simpleui/theme@${version}/dist/index.css`,
-  `https://cdn.jsdelivr.net/npm/@simpleui/datagrid@${version}/dist/styles.css`,
+  `https://unpkg.com/@simpleuijs/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
+  `https://cdn.jsdelivr.net/npm/@simpleuijs/vanilla@${version}/dist/simpleui-vanilla.umd.js`,
+  `https://cdn.jsdelivr.net/npm/@simpleuijs/theme@${version}/dist/index.css`,
+  `https://cdn.jsdelivr.net/npm/@simpleuijs/datagrid@${version}/dist/styles.css`,
 ];
 
 async function check(url) {

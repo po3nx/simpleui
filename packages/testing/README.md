@@ -1,4 +1,4 @@
-# @simpleui/testing
+# @simpleuijs/testing
 
 Fixture deterministik dan kontrak adapter untuk test SimpleUI.
 
@@ -9,7 +9,7 @@ import {
   createRows,
   createRowFactory,
   createSeededRandom,
-} from '@simpleui/testing';
+} from '@simpleuijs/testing';
 
 const rows = createRows({ seed: 'datagrid', count: 50 }); // selalu sama
 const rowAt = createRowFactory({ seed: 'datagrid' });
@@ -26,7 +26,7 @@ const random = createSeededRandom('filter-test'); // int/pick/shuffle/chance
 ## Kontrak adapter
 
 ```ts
-import { describeAdapterContract } from '@simpleui/testing/adapter';
+import { describeAdapterContract } from '@simpleuijs/testing/adapter';
 
 describeAdapterContract('DataGrid (react)', {
   create: (container, options) => createReactHarness(container, options),
@@ -47,5 +47,5 @@ Skenario bawaan (dijalankan untuk setiap adapter):
 
 ## Catatan
 
-Subpath `@simpleui/testing/adapter` membutuhkan Vitest sebagai peer opsional.
+Subpath `@simpleuijs/testing/adapter` membutuhkan Vitest sebagai peer opsional.
 Entry utama bebas runtime test.

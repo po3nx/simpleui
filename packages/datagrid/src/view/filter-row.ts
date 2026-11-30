@@ -1,5 +1,5 @@
-import { createElement, setAttributes } from '@simpleui/core';
-import type { FilterExpression, FilterOperator } from '@simpleui/core';
+import { createElement, setAttributes } from '@simpleuijs/core';
+import type { FilterExpression, FilterOperator } from '@simpleuijs/core';
 
 import type { ColumnState } from '../model/columns.js';
 import { defaultOperatorForType, operatorsForType } from '../data/filter.js';

@@ -1,10 +1,10 @@
-import { createElement, setAttributes, setStyle } from '@simpleui/core';
-import type { Key, SortDescriptor } from '@simpleui/core';
+import { createElement, setAttributes, setStyle } from '@simpleuijs/core';
+import type { Key, SortDescriptor } from '@simpleuijs/core';
 import type { SummaryItem } from '../api/types.js';
 
 import type { ColumnState } from '../model/columns.js';
 import type { HeaderController } from './header-controller.js';
-import type { FilterExpression } from '@simpleui/core';
+import type { FilterExpression } from '@simpleuijs/core';
 import type { FilterRow } from './filter-row.js';
 import type { SearchPanel } from './search-panel.js';
 import type { Pager, PagingState } from './pager.js';

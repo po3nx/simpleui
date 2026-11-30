@@ -1,4 +1,4 @@
-import { summarize } from '@simpleui/core';
+import { summarize } from '@simpleuijs/core';
 
 import type { SummaryItem } from '../api/types.js';
 import { DataGridError } from '../errors.js';

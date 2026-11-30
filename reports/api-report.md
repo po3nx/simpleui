@@ -11,18 +11,18 @@ Versi: **1.0.0**
 
 | Paket | Versi | Simbol |
 | --- | ---: | ---: |
-| `@simpleui/angular` | 1.0.0 | 5 |
-| `@simpleui/charts` | 1.0.0 | 1 |
-| `@simpleui/core` | 1.0.0 | 151 |
-| `@simpleui/datagrid` | 1.0.0 | 273 |
-| `@simpleui/icons` | 1.0.0 | 2 |
-| `@simpleui/pivotgrid` | 1.0.0 | 1 |
-| `@simpleui/react` | 1.0.0 | 5 |
-| `@simpleui/testing` | 1.0.0 | 14 |
-| `@simpleui/vanilla` | 1.0.0 | 9 |
-| `@simpleui/vue` | 1.0.0 | 5 |
+| `@simpleuijs/angular` | 1.0.0 | 5 |
+| `@simpleuijs/charts` | 1.0.0 | 1 |
+| `@simpleuijs/core` | 1.0.0 | 151 |
+| `@simpleuijs/datagrid` | 1.0.0 | 273 |
+| `@simpleuijs/icons` | 1.0.0 | 2 |
+| `@simpleuijs/pivotgrid` | 1.0.0 | 1 |
+| `@simpleuijs/react` | 1.0.0 | 5 |
+| `@simpleuijs/testing` | 1.0.0 | 14 |
+| `@simpleuijs/vanilla` | 1.0.0 | 9 |
+| `@simpleuijs/vue` | 1.0.0 | 5 |
 
-## @simpleui/angular
+## @simpleuijs/angular
 
 5 simbol publik.
 
@@ -40,7 +40,7 @@ Versi: **1.0.0**
 - `AdapterBridge`
 - `BridgeOptions`
 
-## @simpleui/charts
+## @simpleuijs/charts
 
 1 simbol publik.
 
@@ -48,7 +48,7 @@ Versi: **1.0.0**
 
 - `CHARTS_VERSION`
 
-## @simpleui/core
+## @simpleuijs/core
 
 151 simbol publik.
 
@@ -221,7 +221,7 @@ Versi: **1.0.0**
 - `TextDirection`
 - `VirtualAlign`
 
-## @simpleui/datagrid
+## @simpleuijs/datagrid
 
 273 simbol publik.
 
@@ -513,7 +513,7 @@ Versi: **1.0.0**
 - `ValidationErrorsByKey`
 - `Validator`
 
-## @simpleui/icons
+## @simpleuijs/icons
 
 2 simbol publik.
 
@@ -525,7 +525,7 @@ Versi: **1.0.0**
 
 - `IconName`
 
-## @simpleui/pivotgrid
+## @simpleuijs/pivotgrid
 
 1 simbol publik.
 
@@ -533,7 +533,7 @@ Versi: **1.0.0**
 
 - `PIVOTGRID_VERSION`
 
-## @simpleui/react
+## @simpleuijs/react
 
 5 simbol publik.
 
@@ -548,7 +548,7 @@ Versi: **1.0.0**
 - `BridgeOptions`
 - `DataGridProps`
 
-## @simpleui/testing
+## @simpleuijs/testing
 
 14 simbol publik.
 
@@ -578,7 +578,7 @@ Versi: **1.0.0**
 
 - `Seed`
 
-## @simpleui/vanilla
+## @simpleuijs/vanilla
 
 9 simbol publik.
 
@@ -597,7 +597,7 @@ Versi: **1.0.0**
 - `VanillaDataGrid`
 - `VanillaDataGridOptions`
 
-## @simpleui/vue
+## @simpleuijs/vue
 
 5 simbol publik.
 

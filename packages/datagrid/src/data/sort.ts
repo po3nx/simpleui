@@ -1,4 +1,4 @@
-import { applySort, type SortDescriptor } from '@simpleui/core';
+import { applySort, type SortDescriptor } from '@simpleuijs/core';
 
 import { DataGridError } from '../errors.js';
 interface SortableColumn {

@@ -1,4 +1,4 @@
-import type { FilterExpression } from '@simpleui/core';
+import type { FilterExpression } from '@simpleuijs/core';
 
 import type { ColumnState } from '../model/columns.js';
 

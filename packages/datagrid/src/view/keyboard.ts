@@ -1,4 +1,4 @@
-import type { Key } from '@simpleui/core';
+import type { Key } from '@simpleuijs/core';
 
 import type { FocusModel } from '../model/focus.js';
 

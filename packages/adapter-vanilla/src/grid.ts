@@ -1,4 +1,4 @@
-import type { Key, SortDescriptor } from '@simpleui/core';
+import type { Key, SortDescriptor } from '@simpleuijs/core';
 import {
   createFocusModel,
   createGridView,
@@ -13,7 +13,7 @@ import {
   type SummaryItem,
   type MasterDetailOptions,
   type GroupNode,
-} from '@simpleui/datagrid';
+} from '@simpleuijs/datagrid';
 
 /**
  * Adapter vanilla DataGrid (DG-053): API framework-agnostic + plugin jQuery

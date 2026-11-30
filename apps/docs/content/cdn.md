@@ -9,13 +9,13 @@ selalu **pin versi** agar build tidak berubah diam-diam.
 ```html
 <link
   rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/@simpleui/theme@1.0.0/dist/index.css"
+  href="https://cdn.jsdelivr.net/npm/@simpleuijs/theme@1.0.0/dist/index.css"
 />
 <link
   rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/@simpleui/datagrid@1.0.0/dist/styles.css"
+  href="https://cdn.jsdelivr.net/npm/@simpleuijs/datagrid@1.0.0/dist/styles.css"
 />
-<script src="https://cdn.jsdelivr.net/npm/@simpleui/vanilla@1.0.0/dist/simpleui-vanilla.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@simpleuijs/vanilla@1.0.0/dist/simpleui-vanilla.umd.js"></script>
 <script>
   const grid = SimpleUI.createDataGrid(document.querySelector('#grid'), {
     columns: [
@@ -34,15 +34,15 @@ selalu **pin versi** agar build tidak berubah diam-diam.
 unpkg juga tersedia:
 
 ```text
-https://unpkg.com/@simpleui/vanilla@1.0.0/dist/simpleui-vanilla.umd.js
+https://unpkg.com/@simpleuijs/vanilla@1.0.0/dist/simpleui-vanilla.umd.js
 ```
 
 ## ESM
 
 ```html
 <script type="module">
-  import { ArrayStore } from 'https://cdn.jsdelivr.net/npm/@simpleui/core@1.0.0/+esm';
-  import { createDataGrid } from 'https://cdn.jsdelivr.net/npm/@simpleui/vanilla@1.0.0/+esm';
+  import { ArrayStore } from 'https://cdn.jsdelivr.net/npm/@simpleuijs/core@1.0.0/+esm';
+  import { createDataGrid } from 'https://cdn.jsdelivr.net/npm/@simpleuijs/vanilla@1.0.0/+esm';
 </script>
 ```
 
@@ -55,7 +55,7 @@ framework yang sesuai:
     "imports": {
       "react": "https://cdn.jsdelivr.net/npm/react@19/+esm",
       "react-dom": "https://cdn.jsdelivr.net/npm/react-dom@19/+esm",
-      "@simpleui/react": "https://cdn.jsdelivr.net/npm/@simpleui/react@1.0.0/+esm"
+      "@simpleuijs/react": "https://cdn.jsdelivr.net/npm/@simpleuijs/react@1.0.0/+esm"
     }
   }
 </script>

@@ -1,4 +1,4 @@
-import { isDataError, type DataError } from '@simpleui/core';
+import { isDataError, type DataError } from '@simpleuijs/core';
 
 import type { DataGridErrorCode } from '../api/types.js';
 import { DataGridError } from '../errors.js';

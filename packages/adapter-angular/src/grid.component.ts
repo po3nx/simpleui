@@ -12,7 +12,7 @@ import {
   type OnChanges,
   type OnDestroy,
 } from '@angular/core';
-import type { Key, SortDescriptor } from '@simpleui/core';
+import type { Key, SortDescriptor } from '@simpleuijs/core';
 import {
   createFocusModel,
   createGridView,
@@ -27,7 +27,7 @@ import {
   type SummaryItem,
   type MasterDetailOptions,
   type GroupNode,
-} from '@simpleui/datagrid';
+} from '@simpleuijs/datagrid';
 
 /**
  * Adapter Angular DataGrid (DG-052): standalone, OnPush, zoneless-friendly,

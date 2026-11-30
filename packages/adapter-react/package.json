@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/react",
+  "name": "@simpleuijs/react",
   "version": "1.0.0",
   "description": "React adapter for SimpleUI",
   "license": "Apache-2.0",
@@ -31,16 +31,16 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*",
-    "@simpleui/datagrid": "workspace:*"
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/datagrid": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=19",
     "react-dom": ">=19"
   },
   "devDependencies": {
-    "@simpleui/testing": "workspace:*",
-    "@simpleui/vanilla": "workspace:*",
+    "@simpleuijs/testing": "workspace:*",
+    "@simpleuijs/vanilla": "workspace:*",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.0",
     "react": "19.3.1",

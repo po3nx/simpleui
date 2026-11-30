@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/playground-react",
+  "name": "@simpleuijs/playground-react",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,9 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*",
-    "@simpleui/theme": "workspace:*",
-    "@simpleui/react": "workspace:*",
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/theme": "workspace:*",
+    "@simpleuijs/react": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

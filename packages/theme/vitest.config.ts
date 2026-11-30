@@ -7,7 +7,7 @@ import { TEST_ENV } from '../../vitest.shared.js';
  */
 export default defineConfig({
   test: {
-    name: '@simpleui/theme',
+    name: '@simpleuijs/theme',
     environment: 'node',
     include: ['src/**/*.test.ts'],
     env: TEST_ENV,

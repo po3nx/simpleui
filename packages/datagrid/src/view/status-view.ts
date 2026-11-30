@@ -1,4 +1,4 @@
-import { createElement, setAttributes } from '@simpleui/core';
+import { createElement, setAttributes } from '@simpleuijs/core';
 
 /**
  * State loading/empty/error/no-data DataGrid (DG-036). Overlay tidak menghapus

@@ -1,4 +1,4 @@
-# @simpleui/react
+# @simpleuijs/react
 
 ## 1.0.0
 
@@ -55,7 +55,7 @@
 ### Patch Changes
 
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 - Updated dependencies [f5066ec]
 - Updated dependencies [597b067]
@@ -140,8 +140,8 @@
 - Updated dependencies [01847a8]
 - Updated dependencies [168d2d7]
 - Updated dependencies [9a3aa36]
-  - @simpleui/core@1.0.0
-  - @simpleui/datagrid@1.0.0
+  - @simpleuijs/core@1.0.0
+  - @simpleuijs/datagrid@1.0.0
 
 ## 1.0.0-rc.0
 
@@ -198,7 +198,7 @@
 ### Patch Changes
 
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 - Updated dependencies [597b067]
 - Updated dependencies [757c40d]
@@ -282,5 +282,5 @@
 - Updated dependencies [01847a8]
 - Updated dependencies [168d2d7]
 - Updated dependencies [9a3aa36]
-  - @simpleui/core@1.0.0-rc.0
-  - @simpleui/datagrid@1.0.0-rc.0
+  - @simpleuijs/core@1.0.0-rc.0
+  - @simpleuijs/datagrid@1.0.0-rc.0

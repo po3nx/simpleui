@@ -1,4 +1,4 @@
-# @simpleui/core
+# @simpleuijs/core
 
 ## 1.0.0
 
@@ -59,7 +59,7 @@
   dipanggil `resolvedOptions()` untuk setiap sel. Filter 100.000 baris turun dari
   ~248 ms menjadi ~12 ms.
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 
 ## 1.0.0-rc.0
@@ -119,5 +119,5 @@
   dipanggil `resolvedOptions()` untuk setiap sel. Filter 100.000 baris turun dari
   ~248 ms menjadi ~12 ms.
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.

@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/benchmarks",
+  "name": "@simpleuijs/benchmarks",
   "version": "0.0.0",
   "private": true,
   "description": "Benchmark harness dan baseline performa SimpleUI",
@@ -11,8 +11,8 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*",
-    "@simpleui/testing": "workspace:*"
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/testing": "workspace:*"
   },
   "devDependencies": {
     "tinybench": "6.2.5",

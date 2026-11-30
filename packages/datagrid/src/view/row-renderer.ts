@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- renderer virtualisasi + grouping + detail; helper dipisah ke modul. */
-import { Virtualizer, type Key } from '@simpleui/core';
+import { Virtualizer, type Key } from '@simpleuijs/core';
 
 import { getVisibleColumns, type ColumnState } from '../model/columns.js';
 import { cellValueFor, formatRowCell } from './cell-renderer.js';

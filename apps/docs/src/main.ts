@@ -1,7 +1,7 @@
-import '@simpleui/theme/styles.css';
+import '@simpleuijs/theme/styles.css';
 import './style.css';
 
-import { classNames, createElement, setAttributes } from '@simpleui/core';
+import { classNames, createElement, setAttributes } from '@simpleuijs/core';
 import { mountDatagridDemos } from './demo/datagrid-demos.js';
 import { mountVirtualList } from './demo/virtual-list.js';
 import { renderMarkdown } from './markdown.js';

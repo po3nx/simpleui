@@ -1,4 +1,4 @@
-import { isDevMode, type KeyExpr } from '@simpleui/core';
+import { isDevMode, type KeyExpr } from '@simpleuijs/core';
 
 import type {
   ColumnOptions,

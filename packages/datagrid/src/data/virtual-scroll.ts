@@ -2,7 +2,7 @@ import {
   createVirtualizer,
   type VirtualAlign,
   type VirtualRange,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 /**
  * Matematika scroll virtual DataGrid (DG-018) di atas `Virtualizer` core.

@@ -1,4 +1,4 @@
-import { ArrayStore } from '@simpleui/core';
+import { ArrayStore } from '@simpleuijs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { DataGridError } from '../errors.js';
 import { normalizeDataGridOptions } from './options.js';

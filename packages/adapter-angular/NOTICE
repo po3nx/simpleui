@@ -10,7 +10,7 @@ See the LICENSE file for the full text.
 Third-party software
 --------------------
 
-Paket yang dipublikasikan (@simpleui/*) tidak membundel kode runtime pihak
+Paket yang dipublikasikan (@simpleuijs/*) tidak membundel kode runtime pihak
 ketiga. Dependensi runtime-nya hanya peer dependency framework yang disediakan
 oleh consumer (React, Vue, Angular).
 

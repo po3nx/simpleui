@@ -4,7 +4,7 @@ import {
   describeGridParity,
   type GridHarness,
   type ParityOptions,
-} from '@simpleui/testing/grid-parity';
+} from '@simpleuijs/testing/grid-parity';
 import {
   createDataGrid,
   type VanillaDataGrid,

@@ -16,7 +16,7 @@ coverage.exclude = [
 /** Paket harness test; gate memakai ambang adapter (80/75). */
 export default defineConfig({
   test: {
-    name: '@simpleui/testing',
+    name: '@simpleuijs/testing',
     environment: 'node',
     include: ['src/**/*.test.ts'],
     env: TEST_ENV,

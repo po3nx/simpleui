@@ -4,7 +4,7 @@ import {
   type TemplateHandle,
   type TemplatePhase,
   type TemplateRenderer,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 /**
  * Manajer template sel/header (DG-035): satu handle per container, update saat

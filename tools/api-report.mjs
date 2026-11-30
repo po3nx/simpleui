@@ -100,7 +100,7 @@ function build() {
   });
   packages.sort((a, b) => a.name.localeCompare(b.name));
   const version =
-    packages.find((pkg) => pkg.name === '@simpleui/core')?.version ?? '0.0.0';
+    packages.find((pkg) => pkg.name === '@simpleuijs/core')?.version ?? '0.0.0';
   const lines = [
     '# SimpleUI API Report',
     '',

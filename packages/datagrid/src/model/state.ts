@@ -4,7 +4,7 @@ import {
   type FilterExpression,
   type Key,
   type SortDescriptor,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 import type { DataGridStateSnapshot } from '../api/types.js';
 import { DataGridError } from '../errors.js';

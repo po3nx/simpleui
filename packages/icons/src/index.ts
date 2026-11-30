@@ -1,5 +1,5 @@
 /**
- * @simpleui/icons — placeholder scaffold (FND-001).
+ * @simpleuijs/icons — placeholder scaffold (FND-001).
  * Icon set dimulai pada FND-010/FND-028.
  */
 export type IconName = string;

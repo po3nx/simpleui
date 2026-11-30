@@ -1,4 +1,4 @@
-import { ArrayStore, type DataStore } from '@simpleui/core';
+import { ArrayStore, type DataStore } from '@simpleuijs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { createLookupResolver } from './lookup.js';
 

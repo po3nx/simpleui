@@ -1,7 +1,7 @@
 /**
- * @simpleui/testing — harness dan fixture untuk test lintas adapter (FND-020).
+ * @simpleuijs/testing — harness dan fixture untuk test lintas adapter (FND-020).
  *
- * Subpath `@simpleui/testing/adapter` menyediakan kontrak adapter (butuh
+ * Subpath `@simpleuijs/testing/adapter` menyediakan kontrak adapter (butuh
  * Vitest). Entry utama bebas runtime test sehingga bisa dipakai di mana saja.
  */
 export {
