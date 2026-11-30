@@ -40,6 +40,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm build
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
       - name: API + versi
         run: pnpm api:report:check && pnpm check:versions
       - name: Unit, browser, E2E 4 adapter
