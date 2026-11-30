@@ -1,5 +1,8 @@
 import aksesibilitas from '../content/aksesibilitas.md?raw';
 import contoh from '../content/contoh.md?raw';
+import datagridA11y from '../content/datagrid-a11y.md?raw';
+import datagridApi from '../content/datagrid-api.md?raw';
+import datagrid from '../content/datagrid.md?raw';
 import instalasi from '../content/instalasi.md?raw';
 import pengantar from '../content/pengantar.md?raw';
 import tema from '../content/tema.md?raw';
@@ -22,6 +25,18 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     pages: [
       { slug: 'pengantar', title: 'Pengantar', markdown: pengantar },
       { slug: 'instalasi', title: 'Instalasi', markdown: instalasi },
+    ],
+  },
+  {
+    title: 'DataGrid',
+    pages: [
+      { slug: 'datagrid', title: 'DataGrid', markdown: datagrid },
+      { slug: 'datagrid-api', title: 'API Reference', markdown: datagridApi },
+      {
+        slug: 'datagrid-a11y',
+        title: 'Aksesibilitas DataGrid',
+        markdown: datagridA11y,
+      },
     ],
   },
   {

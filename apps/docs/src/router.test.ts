@@ -21,6 +21,16 @@ describe('findPage', () => {
     expect(page?.markdown).toContain('WCAG');
   });
 
+  it('menemukan halaman DataGrid dan API reference', () => {
+    expect(findPage('datagrid', NAV_SECTIONS)?.title).toBe('DataGrid');
+    expect(findPage('datagrid-api', NAV_SECTIONS)?.markdown).toContain(
+      'createDataGrid',
+    );
+    expect(findPage('datagrid-a11y', NAV_SECTIONS)?.markdown).toContain(
+      'Keyboard',
+    );
+  });
+
   it('mengembalikan undefined untuk slug tak dikenal', () => {
     expect(findPage('tidak-ada', NAV_SECTIONS)).toBeUndefined();
   });

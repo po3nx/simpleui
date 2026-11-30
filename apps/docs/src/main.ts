@@ -2,6 +2,7 @@ import '@simpleui/theme/styles.css';
 import './style.css';
 
 import { classNames, createElement, setAttributes } from '@simpleui/core';
+import { mountDatagridDemos } from './demo/datagrid-demos.js';
 import { mountVirtualList } from './demo/virtual-list.js';
 import { renderMarkdown } from './markdown.js';
 import { NAV_SECTIONS } from './nav.js';
@@ -130,6 +131,11 @@ function render(cleanup: () => void): () => void {
     const demo = createElement('section', { className: 'sui-docs-demo' });
     content.append(demo);
     stopDemo = mountVirtualList(demo);
+  }
+  if (slug === 'datagrid') {
+    const demo = createElement('section', { className: 'sui-docs-demo' });
+    content.append(demo);
+    stopDemo = mountDatagridDemos(demo);
   }
 
   const layout = createElement('div', {
