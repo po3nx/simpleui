@@ -13,6 +13,9 @@ const DOCS_PAGES = [
   'tema',
   'aksesibilitas',
   'contoh',
+  'datagrid',
+  'datagrid-api',
+  'datagrid-a11y',
 ];
 
 async function openDocs(page: Page, slug: string) {

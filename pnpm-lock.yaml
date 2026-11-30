@@ -278,9 +278,15 @@ importers:
       '@simpleui/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simpleui/datagrid':
+        specifier: workspace:*
+        version: link:../../packages/datagrid
       '@simpleui/theme':
         specifier: workspace:*
         version: link:../../packages/theme
+      '@simpleui/vanilla':
+        specifier: workspace:*
+        version: link:../../packages/adapter-vanilla
       marked:
         specifier: 18.3.0
         version: 18.3.0

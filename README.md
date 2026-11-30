@@ -3,10 +3,10 @@
 Library komponen UI enterprise yang framework-agnostic: **JavaScript,
 TypeScript, React, Vue, dan Angular**.
 
-> **Status:** fondasi — 34 dari 35 task selesai; 1 BLOCKED (API Extractor,
-> menunggu TypeScript 7.1). Runtime inti, tema, keamanan, data layer, virtualizer,
-> harness test, situs dokumentasi, dan benchmark sudah berjalan; komponen
-> pertama (DataGrid) belum dimulai.
+> **Status:** DataGrid DG-0..DG-4 selesai + DG-5 dokumentasi. Runtime inti,
+> tema, keamanan, data layer, virtualizer, benchmark, visual dan E2E sudah
+> berjalan; 106 task selesai, 1 BLOCKED (API Extractor, menunggu TypeScript
+> 7.1). Menuju release candidate 1.0.
 > **Mulai implementasi:** Phase 0 dimulai 2026-11-23 — lebih awal dari target
 > roadmap 2026-12-01.
 > **Komponen pertama:** DataGrid.
@@ -53,7 +53,9 @@ Isi repositori saat ini:
   (`SimpleUI.createDataGrid`), dan plugin jQuery opsional
   `$(el).simpleuiDataGrid(options)`.
 - `packages/icons`, `pivotgrid`, `charts` — placeholder.
-- `apps/docs` — situs dokumentasi Vite (Markdown tersanitasi + demo virtual list).
+- `apps/docs` — situs dokumentasi Vite: pengantar, instalasi, tema,
+  aksesibilitas, **40 demo DataGrid interaktif**, API reference, dan panduan
+  aksesibilitas DataGrid.
 - `apps/benchmarks` — harness benchmark + baseline per lingkungan (`pnpm bench`).
 - Budget ukuran bundle dijaga `size-limit` (`.size-limit.mjs`).
 - `tools/` — build tema, validasi paket/lisensi, SBOM, release smoke, DCO,
@@ -65,14 +67,16 @@ Isi repositori saat ini:
 
 Script test:
 
-| Perintah             | Cakupan                                              |
-| -------------------- | ---------------------------------------------------- |
-| `pnpm test`          | unit test per paket lewat Turbo (cacheable, gate PR) |
-| `pnpm test:coverage` | semua proyek + laporan coverage agregat              |
-| `pnpm test:browser`  | hanya test DOM di Chromium                           |
-| `pnpm test:e2e`      | E2E Playwright di Chromium (gate PR)                 |
-| `pnpm test:e2e:all`  | E2E Chromium + Firefox + WebKit (nightly)            |
-| `pnpm check:package` | publint + arethetypeswrong untuk semua paket         |
+| Perintah                     | Cakupan                                              |
+| ---------------------------- | ---------------------------------------------------- |
+| `pnpm test`                  | unit test per paket lewat Turbo (cacheable, gate PR) |
+| `pnpm test:coverage`         | semua proyek + laporan coverage agregat              |
+| `pnpm test:browser`          | hanya test DOM di Chromium                           |
+| `pnpm test:browser:coverage` | browser + gate coverage view/adapter 85/80           |
+| `pnpm bench:datagrid`        | benchmark 100k + heap (Chromium)                     |
+| `pnpm test:e2e`              | E2E Playwright di Chromium (gate PR)                 |
+| `pnpm test:e2e:all`          | E2E Chromium + Firefox + WebKit (nightly)            |
+| `pnpm check:package`         | publint + arethetypeswrong untuk semua paket         |
 
 Test browser dan E2E membutuhkan browser Playwright:
 
@@ -91,6 +95,16 @@ Jika browser disimpan di dalam workspace (mis. lingkungan sandbox), tambahkan
 > dan `pnpm audit` (0 known vulnerabilities).
 
 ## Dokumentasi
+
+Situs dokumentasi ada di `apps/docs`:
+
+```bash
+pnpm build
+pnpm --filter @simpleui/docs dev
+```
+
+Isinya: pengantar, instalasi, tema/token, aksesibilitas, 40 demo DataGrid
+interaktif, API reference, dan panduan aksesibilitas DataGrid.
 
 Plan produk, ADR, handbook rekayasa, dan tracking task dikelola di repositori
 privat terpisah dan tidak dipublikasikan. Repositori ini memuat kode library,

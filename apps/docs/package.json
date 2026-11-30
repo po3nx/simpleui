@@ -14,7 +14,9 @@
   },
   "dependencies": {
     "@simpleui/core": "workspace:*",
+    "@simpleui/datagrid": "workspace:*",
     "@simpleui/theme": "workspace:*",
+    "@simpleui/vanilla": "workspace:*",
     "marked": "18.3.0"
   },
   "devDependencies": {

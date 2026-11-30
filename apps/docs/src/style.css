@@ -165,3 +165,41 @@ body {
 .sui-demo-row--even {
   background: var(--sui-color-bg-subtle);
 }
+
+.sui-docs-demo__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sui-space-2);
+  align-items: center;
+  margin-block: var(--sui-space-3);
+}
+
+.sui-docs-demo__controls label {
+  display: flex;
+  gap: var(--sui-space-2);
+  align-items: center;
+  font-weight: 600;
+}
+
+.sui-docs-demo__controls select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--sui-color-border);
+  border-radius: var(--sui-radius-sm);
+  background: var(--sui-color-bg);
+  color: var(--sui-color-text);
+}
+
+.sui-docs-demo__description {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--sui-color-text-secondary);
+}
+
+.sui-docs-demo__grid {
+  block-size: 420px;
+  margin-block-start: var(--sui-space-3);
+  border: 1px solid var(--sui-color-border);
+  border-radius: var(--sui-radius-md);
+  overflow: hidden;
+}
