@@ -1,5 +1,5 @@
-import { createElement, setAttributes, setStyle } from '@simpleui/core';
-import type { SortDescriptor, TemplateRenderer } from '@simpleui/core';
+import { createElement, setAttributes, setStyle } from '@simpleuijs/core';
+import type { SortDescriptor, TemplateRenderer } from '@simpleuijs/core';
 
 import { getVisibleColumns, type ColumnState } from '../model/columns.js';
 import { sortDirectionFor, sortIndexFor } from '../data/sort.js';

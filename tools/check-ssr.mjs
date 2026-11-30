@@ -9,12 +9,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packages = {
-  '@simpleui/core': 'packages/core/dist/index.js',
-  '@simpleui/datagrid': 'packages/datagrid/dist/index.js',
-  '@simpleui/react': 'packages/adapter-react/dist/index.js',
-  '@simpleui/vue': 'packages/adapter-vue/dist/index.js',
-  '@simpleui/angular': 'packages/adapter-angular/dist/index.js',
-  '@simpleui/vanilla': 'packages/adapter-vanilla/dist/index.js',
+  '@simpleuijs/core': 'packages/core/dist/index.js',
+  '@simpleuijs/datagrid': 'packages/datagrid/dist/index.js',
+  '@simpleuijs/react': 'packages/adapter-react/dist/index.js',
+  '@simpleuijs/vue': 'packages/adapter-vue/dist/index.js',
+  '@simpleuijs/angular': 'packages/adapter-angular/dist/index.js',
+  '@simpleuijs/vanilla': 'packages/adapter-vanilla/dist/index.js',
 };
 
 let failed = false;

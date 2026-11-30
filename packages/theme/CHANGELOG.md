@@ -1,4 +1,4 @@
-# @simpleui/theme
+# @simpleuijs/theme
 
 ## 1.0.0
 
@@ -23,7 +23,7 @@
   5,07:1 di atas `--sui-color-accent-subtle`, memenuhi WCAG AA. Contract test baru
   memeriksa pasangan accent/subtle di ketiga tema.
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 
 ## 1.0.0-rc.0
@@ -49,5 +49,5 @@
   5,07:1 di atas `--sui-color-accent-subtle`, memenuhi WCAG AA. Contract test baru
   memeriksa pasangan accent/subtle di ketiga tema.
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.

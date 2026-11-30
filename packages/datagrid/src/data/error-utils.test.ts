@@ -1,4 +1,4 @@
-import { DataError } from '@simpleui/core';
+import { DataError } from '@simpleuijs/core';
 import { describe, expect, it } from 'vitest';
 import { DataGridError } from '../errors.js';
 import {

@@ -1,4 +1,4 @@
-import { escapeCsvCell } from '@simpleui/core';
+import { escapeCsvCell } from '@simpleuijs/core';
 
 import type { ColumnState } from '../model/columns.js';
 import { cellValueFor } from '../view/cell-renderer.js';

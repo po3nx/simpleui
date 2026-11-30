@@ -1,4 +1,4 @@
-import { captureAriaSnapshot } from '@simpleui/testing';
+import { captureAriaSnapshot } from '@simpleuijs/testing';
 import { describe, expect, it } from 'vitest';
 import '../../src/styles/grid.css';
 import { normalizeColumnModel } from '../../src/model/columns.js';

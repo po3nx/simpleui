@@ -6,30 +6,30 @@ dan perilaku yang perlu diperiksa saat mengadopsi versi 1.0.
 
 ## Matriks kompatibilitas
 
-| Runtime    | Didukung                                     | Catatan                         |
-| ---------- | -------------------------------------------- | ------------------------------- |
-| Node.js    | **24+** (disarankan 26 LTS)                  | build, SSR, tooling             |
-| TypeScript | **5.9+**; 7.x diuji terpisah                 | `moduleResolution: bundler`     |
-| Browser    | Chrome/Edge 111+, Firefox 111+, Safari 16.4+ | baseline fitur modern           |
-| React      | **19+**                                      | `react-dom` 19+                 |
-| Vue        | **3.5+**                                     | komposisi API                   |
-| Angular    | **22** (standalone)                          | zoneless/OnPush                 |
-| Vitest     | **5+**                                       | hanya paket `@simpleui/testing` |
+| Runtime    | Didukung                                     | Catatan                           |
+| ---------- | -------------------------------------------- | --------------------------------- |
+| Node.js    | **24+** (disarankan 26 LTS)                  | build, SSR, tooling               |
+| TypeScript | **5.9+**; 7.x diuji terpisah                 | `moduleResolution: bundler`       |
+| Browser    | Chrome/Edge 111+, Firefox 111+, Safari 16.4+ | baseline fitur modern             |
+| React      | **19+**                                      | `react-dom` 19+                   |
+| Vue        | **3.5+**                                     | komposisi API                     |
+| Angular    | **22** (standalone)                          | zoneless/OnPush                   |
+| Vitest     | **5+**                                       | hanya paket `@simpleuijs/testing` |
 
 ## Langkah upgrade ke 1.0.0
 
 ```bash
-pnpm add @simpleui/core@1.0.0 @simpleui/theme@1.0.0
+pnpm add @simpleuijs/core@1.0.0 @simpleuijs/theme@1.0.0
 # tambah adapter sesuai framework
-pnpm add @simpleui/datagrid@1.0.0 @simpleui/react@1.0.0
-pnpm add -D @simpleui/testing@1.0.0
+pnpm add @simpleuijs/datagrid@1.0.0 @simpleuijs/react@1.0.0
+pnpm add -D @simpleuijs/testing@1.0.0
 ```
 
 1. Pastikan peer dependency framework memenuhi tabel di atas.
 2. Impor CSS tema **sekali** di entry aplikasi:
-   `import '@simpleui/theme/styles.css'`.
+   `import '@simpleuijs/theme/styles.css'`.
 3. Impor CSS DataGrid bila memakai grid:
-   `import '@simpleui/datagrid/styles.css'`.
+   `import '@simpleuijs/datagrid/styles.css'`.
 4. Hapus polyfill/override lama yang menargetkan class `sui-grid__*` versi
    pra-rilis; gunakan token `--sui-*` dan API publik.
 5. Jalankan test aplikasi, terutama alur keyboard, export, dan editing.

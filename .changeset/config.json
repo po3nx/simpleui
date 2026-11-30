@@ -10,17 +10,17 @@
   "ignore": [],
   "fixed": [
     [
-      "@simpleui/core",
-      "@simpleui/theme",
-      "@simpleui/icons",
-      "@simpleui/datagrid",
-      "@simpleui/pivotgrid",
-      "@simpleui/charts",
-      "@simpleui/testing",
-      "@simpleui/react",
-      "@simpleui/vue",
-      "@simpleui/angular",
-      "@simpleui/vanilla"
+      "@simpleuijs/core",
+      "@simpleuijs/theme",
+      "@simpleuijs/icons",
+      "@simpleuijs/datagrid",
+      "@simpleuijs/pivotgrid",
+      "@simpleuijs/charts",
+      "@simpleuijs/testing",
+      "@simpleuijs/react",
+      "@simpleuijs/vue",
+      "@simpleuijs/angular",
+      "@simpleuijs/vanilla"
     ]
   ]
 }

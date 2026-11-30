@@ -1,4 +1,4 @@
-import { createTemplateBridge } from '@simpleui/core';
+import { createTemplateBridge } from '@simpleuijs/core';
 import { createApp, h, nextTick, reactive } from 'vue';
 import { describe, expect, it } from 'vitest';
 

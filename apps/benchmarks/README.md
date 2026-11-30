@@ -1,11 +1,11 @@
-# @simpleui/benchmarks
+# @simpleuijs/benchmarks
 
 Harness benchmark, baseline, dan laporan regresi (FND-023).
 
 ```bash
-pnpm --filter @simpleui/benchmarks bench          # bandingkan dengan baseline
-pnpm --filter @simpleui/benchmarks bench:update   # tulis baseline lingkungan ini
-pnpm --filter @simpleui/benchmarks test           # test logika perbandingan
+pnpm --filter @simpleuijs/benchmarks bench          # bandingkan dengan baseline
+pnpm --filter @simpleuijs/benchmarks bench:update   # tulis baseline lingkungan ini
+pnpm --filter @simpleuijs/benchmarks test           # test logika perbandingan
 ```
 
 ## Baseline per lingkungan

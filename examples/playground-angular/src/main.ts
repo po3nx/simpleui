@@ -1,6 +1,6 @@
-import '@simpleui/theme/styles.css';
+import '@simpleuijs/theme/styles.css';
 import './style.css';
-import { createAngularBridge } from '@simpleui/angular';
+import { createAngularBridge } from '@simpleuijs/angular';
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);

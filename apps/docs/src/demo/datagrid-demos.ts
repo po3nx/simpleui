@@ -1,10 +1,10 @@
-import { ArrayStore } from '@simpleui/core';
+import { ArrayStore } from '@simpleuijs/core';
 import {
   createDataGrid,
   type VanillaDataGrid,
   type VanillaDataGridOptions,
-} from '@simpleui/vanilla';
-import '@simpleui/datagrid/styles.css';
+} from '@simpleuijs/vanilla';
+import '@simpleuijs/datagrid/styles.css';
 
 /**
  * Katalog 40 demo DataGrid (DG-086). Setiap entri adalah konfigurasi nyata yang

@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/vue",
+  "name": "@simpleuijs/vue",
   "version": "1.0.0",
   "description": "Vue 3 adapter for SimpleUI",
   "license": "Apache-2.0",
@@ -31,14 +31,14 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*",
-    "@simpleui/datagrid": "workspace:*"
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/datagrid": "workspace:*"
   },
   "peerDependencies": {
     "vue": ">=3.5"
   },
   "devDependencies": {
-    "@simpleui/testing": "workspace:*",
+    "@simpleuijs/testing": "workspace:*",
     "@vue/server-renderer": "3.5.46",
     "typescript": "catalog:",
     "vitest": "catalog:",

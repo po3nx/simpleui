@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/datagrid",
+  "name": "@simpleuijs/datagrid",
   "version": "1.0.0",
   "description": "High-performance data grid for SimpleUI",
   "license": "Apache-2.0",
@@ -33,10 +33,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*"
+    "@simpleuijs/core": "workspace:*"
   },
   "devDependencies": {
-    "@simpleui/testing": "workspace:*",
+    "@simpleuijs/testing": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

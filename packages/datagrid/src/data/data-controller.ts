@@ -8,7 +8,7 @@ import {
   type KeyExpr,
   type LoadOptions,
   type LoadResult,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 import type { DataSourceInput } from '../api/types.js';
 import { DataGridError } from '../errors.js';

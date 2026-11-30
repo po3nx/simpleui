@@ -35,7 +35,7 @@ Kami akan:
 
 Termasuk:
 
-- `@simpleui/core`, komponen, adapter, dan paket publik lain;
+- `@simpleuijs/core`, komponen, adapter, dan paket publik lain;
 - rendering/template, export, clipboard, state persistence;
 - build/publish pipeline dan dependency runtime.
 

@@ -1,4 +1,4 @@
-import { createTemplateBridge } from '@simpleui/core';
+import { createTemplateBridge } from '@simpleuijs/core';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';

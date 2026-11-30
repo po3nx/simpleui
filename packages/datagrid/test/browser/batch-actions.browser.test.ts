@@ -1,4 +1,4 @@
-import { ArrayStore } from '@simpleui/core';
+import { ArrayStore } from '@simpleuijs/core';
 import { describe, expect, it } from 'vitest';
 import '../../src/styles/grid.css';
 import { createEditingModel } from '../../src/data/editing-model.js';

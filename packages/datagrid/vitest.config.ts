@@ -17,7 +17,7 @@ coverage.enabled = process.env['RUN_PERF'] !== '1';
 
 export default defineConfig({
   test: {
-    name: '@simpleui/datagrid',
+    name: '@simpleuijs/datagrid',
     environment: 'node',
     include: ['src/**/*.test.ts'],
     env: TEST_ENV,

@@ -1,4 +1,4 @@
-# @simpleui/icons
+# @simpleuijs/icons
 
 ## 1.0.0
 
@@ -14,7 +14,7 @@
 - f5066ec: Sinkronkan konstanta `VERSION`/`*_VERSION` dengan `1.0.0-rc.0`; tambahkan
   pemeriksaan CI `check:versions` dan API report final.
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 
 ## 1.0.0-rc.0
@@ -29,5 +29,5 @@
 ### Patch Changes
 
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.

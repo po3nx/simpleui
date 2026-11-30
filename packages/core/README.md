@@ -1,4 +1,4 @@
-# @simpleui/core
+# @simpleuijs/core
 
 Runtime bersama untuk semua komponen SimpleUI: kernel lifecycle, event
 bertipe, dan manajemen resource.
@@ -9,7 +9,7 @@ bertipe, dan manajemen resource.
 terjamin. Komponen framework-agnostic meng-extend class ini.
 
 ```ts
-import { ComponentKernel } from '@simpleui/core';
+import { ComponentKernel } from '@simpleuijs/core';
 
 interface CounterOptions {
   label: string;
@@ -83,7 +83,7 @@ protected onMount(element: HTMLElement): void {
 ## State
 
 ```ts
-import { createSelector, createScheduler, createStore } from '@simpleui/core';
+import { createSelector, createScheduler, createStore } from '@simpleuijs/core';
 
 const store = createStore({ rows: [] as number[], filter: '' });
 
@@ -118,7 +118,7 @@ import {
   createElement,
   setAttributes,
   setStyle,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 const cell = createElement('div', {
   className: classNames('sui-cell', selected && 'sui-cell--selected'),
@@ -148,7 +148,7 @@ import {
   safeMerge,
   safeUrl,
   toCsv,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 const options = safeMerge(defaults, userOptions); // menolak __proto__/constructor/prototype
 const href = safeUrl(untrustedUrl); // null bila tidak aman
@@ -171,7 +171,7 @@ const csv = toCsv(rows); // prefix ' untuk = + - @ TAB CR LF
 ## Virtualisasi
 
 ```ts
-import { Virtualizer } from '@simpleui/core';
+import { Virtualizer } from '@simpleuijs/core';
 
 const virtualizer = new Virtualizer({
   itemCount: 100_000,
@@ -202,7 +202,7 @@ import {
   CachedStore,
   CustomStore,
   createTimeoutSignal,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 // Data di memori, pipeline lokal penuh
 const store = new ArrayStore(rows, { key: 'id' });
@@ -246,7 +246,7 @@ Adapter framework menerjemahkan template menjadi `TemplateRenderer`; core hanya
 memanggil render/update/dispose (kontrak di docs/02 §5).
 
 ```ts
-import { createTemplateBridge } from '@simpleui/core';
+import { createTemplateBridge } from '@simpleuijs/core';
 
 // Vanilla: template menulis ke container, tanpa HTML mentah.
 const bridge = createTemplateBridge<Row>((container, { data }) => {
@@ -278,7 +278,7 @@ import {
   FocusTrap,
   RovingTabindex,
   isEscapeKey,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 const rows = [...root.querySelectorAll<HTMLElement>('[role="row"]')];
 const roving = new RovingTabindex({ getItems: () => rows });
@@ -310,7 +310,7 @@ announcer.announce('3 baris dipilih');
 ## Layout
 
 ```ts
-import { createLayoutService } from '@simpleui/core';
+import { createLayoutService } from '@simpleuijs/core';
 
 const layout = createLayoutService(); // createObserver bisa di-inject untuk test
 
@@ -332,7 +332,7 @@ layout.dispose(); // putus semua observer (R-ARC-08)
 ## Internasionalisasi
 
 ```ts
-import { createLocaleService } from '@simpleui/core';
+import { createLocaleService } from '@simpleuijs/core';
 
 const locale = createLocaleService({
   locale: 'id-ID',
@@ -383,7 +383,7 @@ counter.off('valueChanged', handler);
 | `SUI-CORE-003` | Urutan lifecycle tidak sah (`endUpdate` tanpa `beginUpdate`) |
 
 ```ts
-import { isSimpleUIError } from '@simpleui/core';
+import { isSimpleUIError } from '@simpleuijs/core';
 
 try {
   counter.option({ tidakAda: true } as never);
@@ -408,7 +408,7 @@ try {
 ## Test
 
 ```bash
-pnpm --filter @simpleui/core test
+pnpm --filter @simpleuijs/core test
 ```
 
 Coverage gate paket `core`: 90% baris / 85% cabang.

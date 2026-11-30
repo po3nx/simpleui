@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/playground-vue",
+  "name": "@simpleuijs/playground-vue",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,9 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*",
-    "@simpleui/theme": "workspace:*",
-    "@simpleui/vue": "workspace:*",
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/theme": "workspace:*",
+    "@simpleuijs/vue": "workspace:*",
     "vue": "3.5.46"
   },
   "devDependencies": {

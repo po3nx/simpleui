@@ -27,11 +27,11 @@ body:
       label: Paket terkait
       multiple: true
       options:
-        - '@simpleui/core'
-        - '@simpleui/theme'
-        - '@simpleui/datagrid'
-        - '@simpleui/pivotgrid'
-        - '@simpleui/charts'
+        - '@simpleuijs/core'
+        - '@simpleuijs/theme'
+        - '@simpleuijs/datagrid'
+        - '@simpleuijs/pivotgrid'
+        - '@simpleuijs/charts'
         - Adapter (React/Vue/Angular/vanilla)
         - Dokumentasi
     validations:

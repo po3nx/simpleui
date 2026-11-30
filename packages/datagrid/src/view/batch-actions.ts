@@ -1,4 +1,4 @@
-import { createElement } from '@simpleui/core';
+import { createElement } from '@simpleuijs/core';
 
 import type { EditingModel } from '../data/editing-model.js';
 

@@ -1,4 +1,4 @@
-import type { TemplateContext, TemplateRenderer } from '@simpleui/core';
+import type { TemplateContext, TemplateRenderer } from '@simpleuijs/core';
 import { describe, expect, it, vi } from 'vitest';
 import '../../src/styles/grid.css';
 import { normalizeColumnModel } from '../../src/model/columns.js';

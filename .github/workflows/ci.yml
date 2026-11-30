@@ -99,7 +99,7 @@ jobs:
       - name: Unit test
         run: pnpm test
       - name: Perf model 100k (tanpa coverage)
-        run: pnpm --filter @simpleui/datagrid exec vitest run src/data/model-perf.test.ts
+        run: pnpm --filter @simpleuijs/datagrid exec vitest run src/data/model-perf.test.ts
         env:
           RUN_PERF: '1'
       - name: Upload coverage
@@ -132,7 +132,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
-      - name: Build paket (subpath @simpleui/testing/adapter)
+      - name: Build paket (subpath @simpleuijs/testing/adapter)
         run: pnpm build
       - name: Browser mode test + component coverage
         run: pnpm test:browser:coverage

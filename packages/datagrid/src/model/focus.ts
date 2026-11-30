@@ -1,4 +1,4 @@
-import type { Key } from '@simpleui/core';
+import type { Key } from '@simpleuijs/core';
 
 import { DataGridError } from '../errors.js';
 import { getVisibleColumns, type ColumnState } from './columns.js';

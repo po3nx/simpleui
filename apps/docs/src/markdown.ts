@@ -1,4 +1,4 @@
-import { sanitizeHtmlWithConfig, type SanitizerConfig } from '@simpleui/core';
+import { sanitizeHtmlWithConfig, type SanitizerConfig } from '@simpleuijs/core';
 import { marked } from 'marked';
 
 /**

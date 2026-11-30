@@ -1,9 +1,9 @@
-import { setAttributes } from '@simpleui/core';
+import { setAttributes } from '@simpleuijs/core';
 import type {
   FilterExpression,
   SortDescriptor,
   TemplateRenderer,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 import { getVisibleColumns, type ColumnState } from '../model/columns.js';
 import { toggleSort } from '../data/sort.js';

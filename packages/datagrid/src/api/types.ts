@@ -5,7 +5,7 @@ import type {
   KeyExpr,
   SortDescriptor,
   TemplateRenderer,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 /**
  * Tipe publik DataGrid (DG-002). Kontrak di dokumen 03-api.md; semua nama

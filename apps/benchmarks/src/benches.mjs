@@ -3,8 +3,8 @@ import {
   createSelector,
   createStore,
   Virtualizer,
-} from '@simpleui/core';
-import { createRows } from '@simpleui/testing';
+} from '@simpleuijs/core';
+import { createRows } from '@simpleuijs/testing';
 
 /** Dataset deterministik untuk semua benchmark. */
 const ROWS = createRows({ seed: 'benchmarks', count: 10_000 });

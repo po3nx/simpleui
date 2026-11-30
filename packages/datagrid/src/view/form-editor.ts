@@ -1,4 +1,4 @@
-import type { Key } from '@simpleui/core';
+import type { Key } from '@simpleuijs/core';
 
 import type { ColumnState } from '../model/columns.js';
 import type { ValidationErrors } from '../data/validation.js';

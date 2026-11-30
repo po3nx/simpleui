@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/testing",
+  "name": "@simpleuijs/testing",
   "version": "1.0.0",
   "description": "Shared test harness, fixtures, and security payloads",
   "license": "Apache-2.0",
@@ -40,7 +40,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*"
+    "@simpleuijs/core": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/angular",
+  "name": "@simpleuijs/angular",
   "version": "1.0.0",
   "description": "Angular adapter for SimpleUI",
   "license": "Apache-2.0",
@@ -31,8 +31,8 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*",
-    "@simpleui/datagrid": "workspace:*"
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/datagrid": "workspace:*"
   },
   "peerDependencies": {
     "@angular/common": ">=17 <23",
@@ -40,7 +40,7 @@
     "@angular/platform-browser": "^22.0.0"
   },
   "devDependencies": {
-    "@simpleui/testing": "workspace:*",
+    "@simpleuijs/testing": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@angular/platform-browser": "22.3.0",

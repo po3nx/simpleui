@@ -1,4 +1,4 @@
-import type { Key } from '@simpleui/core';
+import type { Key } from '@simpleuijs/core';
 import type { DetailState, MasterDetailOptions } from './detail-view.js';
 
 /** State machine expand/load detail (DG-068), terpisah dari renderer. */

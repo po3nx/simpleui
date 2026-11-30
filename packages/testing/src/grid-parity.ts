@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- registry 40 skenario parity; urutan skenario sengaja satu berkas. */
-import type { Key, SortDescriptor } from '@simpleui/core';
+import type { Key, SortDescriptor } from '@simpleuijs/core';
 import { describe, expect, it } from 'vitest';
 
 /**

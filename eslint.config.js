@@ -44,19 +44,19 @@ const ADAPTER_OWN_FRAMEWORK = {
 
 /** Paket adapter tidak boleh saling bergantung (R-ARC-03). */
 const ADAPTER_PACKAGES = [
-  '@simpleui/react',
-  '@simpleui/vue',
-  '@simpleui/angular',
-  '@simpleui/vanilla',
+  '@simpleuijs/react',
+  '@simpleuijs/vue',
+  '@simpleuijs/angular',
+  '@simpleuijs/vanilla',
 ];
 
 /** Deep import dilarang; selalu lewat entry point `exports` (R-ARC-06). */
-const DEEP_IMPORT_PATTERNS = ['@simpleui/*/dist/*', '@simpleui/*/src/*'];
+const DEEP_IMPORT_PATTERNS = ['@simpleuijs/*/dist/*', '@simpleuijs/*/src/*'];
 
 const COMPONENT_PACKAGES = [
-  '@simpleui/datagrid',
-  '@simpleui/pivotgrid',
-  '@simpleui/charts',
+  '@simpleuijs/datagrid',
+  '@simpleuijs/pivotgrid',
+  '@simpleuijs/charts',
 ];
 
 /**
@@ -192,8 +192,8 @@ export default tseslint.config(
     files: ['packages/core/src/**/*.ts'],
     rules: {
       'no-restricted-imports': restrictedImports(
-        [...FRAMEWORK_MODULES, '@simpleui/*'],
-        'R-ARC-01: core tidak boleh mengimpor framework atau paket @simpleui/* lain.',
+        [...FRAMEWORK_MODULES, '@simpleuijs/*'],
+        'R-ARC-01: core tidak boleh mengimpor framework atau paket @simpleuijs/* lain.',
       ),
     },
   },
@@ -201,7 +201,7 @@ export default tseslint.config(
   // Komponen: hanya public API core, tanpa adapter dan tanpa komponen lain
   // (R-ARC-02, R-ARC-04).
   ...COMPONENT_PACKAGES.map((packageName) => ({
-    files: [`packages/${packageName.replace('@simpleui/', '')}/src/**/*.ts`],
+    files: [`packages/${packageName.replace('@simpleuijs/', '')}/src/**/*.ts`],
     rules: {
       'no-restricted-imports': restrictedImports(
         [

@@ -4,7 +4,7 @@ import {
   setAttributes,
   setStyle,
   Virtualizer,
-} from '@simpleui/core';
+} from '@simpleuijs/core';
 
 const ROW_HEIGHT = 36;
 const VIEWPORT_HEIGHT = 380;

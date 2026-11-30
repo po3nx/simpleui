@@ -1,4 +1,4 @@
-import type { DataStore, Key, KeyExpr } from '@simpleui/core';
+import type { DataStore, Key, KeyExpr } from '@simpleuijs/core';
 
 import type {
   EditingCanceledEvent,

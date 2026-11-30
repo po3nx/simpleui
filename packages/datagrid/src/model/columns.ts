@@ -1,4 +1,4 @@
-import { isDevMode, type TemplateRenderer } from '@simpleui/core';
+import { isDevMode, type TemplateRenderer } from '@simpleuijs/core';
 
 import type {
   ColumnAlignment,

@@ -1,4 +1,4 @@
-# @simpleui/theme
+# @simpleuijs/theme
 
 Design token, tema, dan utilitas CSS untuk SimpleUI. Tanpa runtime JavaScript
 (CSS layers + custom properties).
@@ -6,7 +6,7 @@ Design token, tema, dan utilitas CSS untuk SimpleUI. Tanpa runtime JavaScript
 ## Pemakaian
 
 ```html
-<link rel="stylesheet" href="node_modules/@simpleui/theme/dist/index.css" />
+<link rel="stylesheet" href="node_modules/@simpleuijs/theme/dist/index.css" />
 
 <div class="sui-theme" data-theme="dark" data-density="compact">
   <!-- komponen SimpleUI -->
@@ -16,7 +16,7 @@ Design token, tema, dan utilitas CSS untuk SimpleUI. Tanpa runtime JavaScript
 Atau lewat bundler:
 
 ```ts
-import '@simpleui/theme/styles.css';
+import '@simpleuijs/theme/styles.css';
 ```
 
 - Tema: `data-theme="light" | "dark" | "high-contrast"`.
@@ -75,8 +75,8 @@ Nama mengikuti pola `--sui-<kategori>-<nama>[-<varian>]`. Nilai lengkap ada di
 ## Build
 
 ```bash
-pnpm --filter @simpleui/theme build   # Lightning CSS: bundel, minify, source map
-pnpm --filter @simpleui/theme test    # kontrak token + kontras WCAG
+pnpm --filter @simpleuijs/theme build   # Lightning CSS: bundel, minify, source map
+pnpm --filter @simpleuijs/theme test    # kontrak token + kontras WCAG
 ```
 
 Output di `dist/`: `index.css` (semua layer), `tokens.css` (token saja), dan

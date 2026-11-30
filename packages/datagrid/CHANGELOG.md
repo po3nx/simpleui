@@ -1,4 +1,4 @@
-# @simpleui/datagrid
+# @simpleuijs/datagrid
 
 ## 1.0.0
 
@@ -33,7 +33,7 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
   Id duplikat ditolak dengan `SUI-DG-002`.
 - 0683643: Column virtualizer: `computeColumnLayout` (prefix sum + binary search, overscan,
   kolom fixed kiri/kanan dengan offset sticky, shadow tepi) dan integrasi ke
-  header/row renderer serta `@simpleui/datagrid/styles.css`.
+  header/row renderer serta `@simpleuijs/datagrid/styles.css`.
 - fc00bff: Context menu: `attachContextMenu` (klik kanan / Shift+F10 / ContextMenu), aksi
   salin sel dan baris dengan `guardClipboardText`/`tsvCell`, fallback clipboard,
   Escape/klik luar, dan opsi `contextMenu` pada GridView.
@@ -74,7 +74,7 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
   Escape/cancel, pengembalian fokus, dan mode `form` lewat `onFormRequest`.
 - 570e275: Kerangka DOM GridView: `createGridView` (role grid, header sticky, viewport +
   spacer, footer, live region, RTL, update setRowCount/setColumns) serta
-  `@simpleui/datagrid/styles.css` hasil build Lightning CSS.
+  `@simpleuijs/datagrid/styles.css` hasil build Lightning CSS.
 - 43636d1: Group summary: baris grup menampilkan `groupSummaryItems` (sum/avg/min/max/
   count) dan `customizeText`, termasuk locale dan fallback `—` saat formatter
   gagal. Adapter menerima prop `groupSummaryItems`.
@@ -235,7 +235,7 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
   `setLocale`; skenario mencakup loading/error, locale, theme, reorder, reload
   selection, duplicate key, prototype pollution, dan focus restoration.
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 - Updated dependencies [f5066ec]
 - Updated dependencies [597b067]
@@ -252,7 +252,7 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
 - Updated dependencies [01847a8]
 - Updated dependencies [168d2d7]
 - Updated dependencies [9a3aa36]
-  - @simpleui/core@1.0.0
+  - @simpleuijs/core@1.0.0
 
 ## 1.0.0-rc.0
 
@@ -287,7 +287,7 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
   Id duplikat ditolak dengan `SUI-DG-002`.
 - 0683643: Column virtualizer: `computeColumnLayout` (prefix sum + binary search, overscan,
   kolom fixed kiri/kanan dengan offset sticky, shadow tepi) dan integrasi ke
-  header/row renderer serta `@simpleui/datagrid/styles.css`.
+  header/row renderer serta `@simpleuijs/datagrid/styles.css`.
 - fc00bff: Context menu: `attachContextMenu` (klik kanan / Shift+F10 / ContextMenu), aksi
   salin sel dan baris dengan `guardClipboardText`/`tsvCell`, fallback clipboard,
   Escape/klik luar, dan opsi `contextMenu` pada GridView.
@@ -328,7 +328,7 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
   Escape/cancel, pengembalian fokus, dan mode `form` lewat `onFormRequest`.
 - 570e275: Kerangka DOM GridView: `createGridView` (role grid, header sticky, viewport +
   spacer, footer, live region, RTL, update setRowCount/setColumns) serta
-  `@simpleui/datagrid/styles.css` hasil build Lightning CSS.
+  `@simpleuijs/datagrid/styles.css` hasil build Lightning CSS.
 - 43636d1: Group summary: baris grup menampilkan `groupSummaryItems` (sum/avg/min/max/
   count) dan `customizeText`, termasuk locale dan fallback `—` saat formatter
   gagal. Adapter menerima prop `groupSummaryItems`.
@@ -487,7 +487,7 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
   `setLocale`; skenario mencakup loading/error, locale, theme, reorder, reload
   selection, duplicate key, prototype pollution, dan focus restoration.
 - 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
-  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  dan `@simpleuijs/theme` mendapat `publishConfig.access: public` agar scoped
   package tidak terpublish sebagai restricted.
 - Updated dependencies [597b067]
 - Updated dependencies [757c40d]
@@ -503,4 +503,4 @@ getDirtyCells/subscribe` pada editing model, serta toolbar `createBatchActions`
 - Updated dependencies [01847a8]
 - Updated dependencies [168d2d7]
 - Updated dependencies [9a3aa36]
-  - @simpleui/core@1.0.0-rc.0
+  - @simpleuijs/core@1.0.0-rc.0

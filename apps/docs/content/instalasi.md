@@ -1,7 +1,7 @@
 # Instalasi
 
 ```bash
-pnpm add @simpleui/core @simpleui/theme
+pnpm add @simpleuijs/core @simpleuijs/theme
 ```
 
 Prasyarat: Node.js 24+ dan pnpm 12+.
@@ -9,13 +9,13 @@ Prasyarat: Node.js 24+ dan pnpm 12+.
 ## Tema
 
 ```ts
-import '@simpleui/theme/styles.css';
+import '@simpleuijs/theme/styles.css';
 ```
 
 ## Pemakaian dasar
 
 ```ts
-import { createElement, Virtualizer } from '@simpleui/core';
+import { createElement, Virtualizer } from '@simpleuijs/core';
 
 const list = createElement('div', { className: 'sui-theme' });
 ```

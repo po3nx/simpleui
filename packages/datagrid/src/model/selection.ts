@@ -1,4 +1,4 @@
-import type { Key } from '@simpleui/core';
+import type { Key } from '@simpleuijs/core';
 
 import type { SelectionChangedEvent, SelectionMode } from '../api/types.js';
 import { DataGridError } from '../errors.js';

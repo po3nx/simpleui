@@ -93,7 +93,7 @@ console.log(report);
 
 if (!baseline) {
   console.log(
-    'Catatan: baseline untuk lingkungan ini belum ada. Jalankan `pnpm --filter @simpleui/benchmarks bench:update` pada mesin yang sama.',
+    'Catatan: baseline untuk lingkungan ini belum ada. Jalankan `pnpm --filter @simpleuijs/benchmarks bench:update` pada mesin yang sama.',
   );
 }
 

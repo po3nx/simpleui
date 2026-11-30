@@ -37,7 +37,9 @@ const coreManifest = JSON.parse(
   readFileSync(path.join(ROOT, 'packages/core/package.json'), 'utf8'),
 ).version;
 if (coreVersion !== coreManifest) {
-  offenders.push(`@simpleui/core: VERSION='${coreVersion}' != ${coreManifest}`);
+  offenders.push(
+    `@simpleuijs/core: VERSION='${coreVersion}' != ${coreManifest}`,
+  );
 }
 if (offenders.length > 0) {
   console.error(offenders.join('\n'));

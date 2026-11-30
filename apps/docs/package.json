@@ -1,5 +1,5 @@
 {
-  "name": "@simpleui/docs",
+  "name": "@simpleuijs/docs",
   "version": "0.0.0",
   "private": true,
   "description": "Dokumentasi publik dan contoh SimpleUI",
@@ -13,10 +13,10 @@
     "clean": "node ../../tools/clean.mjs ."
   },
   "dependencies": {
-    "@simpleui/core": "workspace:*",
-    "@simpleui/datagrid": "workspace:*",
-    "@simpleui/theme": "workspace:*",
-    "@simpleui/vanilla": "workspace:*",
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/datagrid": "workspace:*",
+    "@simpleuijs/theme": "workspace:*",
+    "@simpleuijs/vanilla": "workspace:*",
     "marked": "18.3.0"
   },
   "devDependencies": {

@@ -156,8 +156,8 @@ await writeFile(
   createVirtualizer,
   safeMerge,
   toCsv,
-} from '@simpleui/core';
-import { createRows } from '@simpleui/testing';
+} from '@simpleuijs/core';
+import { createRows } from '@simpleuijs/testing';
 
 const rows = createRows({ seed: 'release', count: 5 });
 const store = new ArrayStore(rows, { key: 'id' });
@@ -185,7 +185,7 @@ console.log('smoke OK:', loaded.data.length, 'baris,', virtualizer.range.end, 'i
 run('node', ['smoke.mjs'], { cwd: APP });
 
 const themeCss = await readFile(
-  path.join(APP, 'node_modules', '@simpleui', 'theme', 'dist', 'index.css'),
+  path.join(APP, 'node_modules', '@simpleuijs', 'theme', 'dist', 'index.css'),
   'utf8',
 );
 assert(
@@ -194,11 +194,11 @@ assert(
 );
 
 const adapterArtifacts = [
-  ['@simpleui/react', 'dist/index.js', 'DataGrid'],
-  ['@simpleui/vue', 'dist/index.js', 'DataGrid'],
-  ['@simpleui/angular', 'dist/index.js', 'DataGridComponent'],
-  ['@simpleui/vanilla', 'dist/index.js', 'createDataGrid'],
-  ['@simpleui/vanilla', 'dist/simpleui-vanilla.umd.js', 'SimpleUI'],
+  ['@simpleuijs/react', 'dist/index.js', 'DataGrid'],
+  ['@simpleuijs/vue', 'dist/index.js', 'DataGrid'],
+  ['@simpleuijs/angular', 'dist/index.js', 'DataGridComponent'],
+  ['@simpleuijs/vanilla', 'dist/index.js', 'createDataGrid'],
+  ['@simpleuijs/vanilla', 'dist/simpleui-vanilla.umd.js', 'SimpleUI'],
 ];
 for (const [name, file, marker] of adapterArtifacts) {
   const content = await readFile(
