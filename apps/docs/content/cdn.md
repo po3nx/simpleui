@@ -13,7 +13,7 @@ selalu **pin versi** agar build tidak berubah diam-diam.
 />
 <link
   rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/@simpleuijs/datagrid@1.0.0/dist/styles.css"
+  href="https://cdn.jsdelivr.net/npm/@simpleuijs/datagrid@1.0.0/dist/styles.min.css"
 />
 <script src="https://cdn.jsdelivr.net/npm/@simpleuijs/vanilla@1.0.0/dist/simpleui-vanilla.umd.js"></script>
 <script>
