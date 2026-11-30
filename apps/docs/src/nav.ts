@@ -6,6 +6,7 @@ import datagrid from '../content/datagrid.md?raw';
 import instalasi from '../content/instalasi.md?raw';
 import pengantar from '../content/pengantar.md?raw';
 import tema from '../content/tema.md?raw';
+import upgrade from '../content/upgrade.md?raw';
 
 export interface DocPage {
   readonly slug: string;
@@ -25,6 +26,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     pages: [
       { slug: 'pengantar', title: 'Pengantar', markdown: pengantar },
       { slug: 'instalasi', title: 'Instalasi', markdown: instalasi },
+      { slug: 'upgrade', title: 'Upgrade & Kompatibilitas', markdown: upgrade },
     ],
   },
   {

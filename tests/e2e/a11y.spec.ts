@@ -10,6 +10,7 @@ const DOCS_URL = 'http://127.0.0.1:4174';
 const DOCS_PAGES = [
   'pengantar',
   'instalasi',
+  'upgrade',
   'tema',
   'aksesibilitas',
   'contoh',

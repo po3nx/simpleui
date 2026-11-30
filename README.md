@@ -103,8 +103,9 @@ pnpm build
 pnpm --filter @simpleui/docs dev
 ```
 
-Isinya: pengantar, instalasi, tema/token, aksesibilitas, 40 demo DataGrid
-interaktif, API reference, dan panduan aksesibilitas DataGrid.
+Isinya: pengantar, instalasi, **upgrade & kompatibilitas**, tema/token,
+aksesibilitas, 40 demo DataGrid interaktif, API reference, dan panduan
+aaksesibilitas DataGrid.
 
 Plan produk, ADR, handbook rekayasa, dan tracking task dikelola di repositori
 privat terpisah dan tidak dipublikasikan. Repositori ini memuat kode library,
