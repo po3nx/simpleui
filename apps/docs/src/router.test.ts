@@ -29,6 +29,7 @@ describe('findPage', () => {
     expect(findPage('datagrid-a11y', NAV_SECTIONS)?.markdown).toContain(
       'Keyboard',
     );
+    expect(findPage('upgrade', NAV_SECTIONS)?.markdown).toContain('1.0.0-rc.0');
   });
 
   it('mengembalikan undefined untuk slug tak dikenal', () => {
