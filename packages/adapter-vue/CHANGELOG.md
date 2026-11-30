@@ -1,5 +1,149 @@
 # @simpleui/vue
 
+## 1.0.0
+
+### Major Changes
+
+- f5066ec: SimpleUI 1.0.0-rc.0: API publik pertama untuk core, theme, DataGrid, dan empat
+  adapter (React 19, Vue 3.5, Angular 22, vanilla). Menyertakan model/data,
+  virtualisasi, editing/validasi, grouping, master-detail, export CSV/XLSX,
+  print, RTL, aksesibilitas, keamanan, dokumentasi 40 demo, dan API report.
+
+### Minor Changes
+
+- 7e62e1d: Bridge adapter tahap spike: `createReactBridge`, `createVueBridge`, dan
+  `createVanillaBridge` menyediakan lifecycle `mount`/`update`/`unmount` yang
+  dikunci oleh kontrak adapter. Adapter Angular belum disertakan.
+- c0bf4ca: Adapter Vue DataGrid: komponen `DataGrid` dengan `v-model` untuk sort
+  (`update:sortBy`), halaman (`update:pageIndex`/`pageSize`), dan seleksi
+  (`update:selectedKeys`), slot `cell`/`header`, mount/unmount bersih, serta
+  update data tanpa re-mount.
+- 31ce192: Perbaiki penerusan prop adapter ke row renderer: `masterDetail`,
+  `rowTemplate`, `groupTemplate`, dan `groupSummaryItems` sebelumnya hanya
+  dideklarasikan tetapi tidak diteruskan, sehingga fitur tidak aktif di adapter.
+- 11f1742: Adapter meneruskan `onSearchChange` dari search panel (opsional; tetap
+  kompatibel dengan `viewOptions.onSearchChange`).
+- 72d9d49: Adapter DataGrid menerima `viewOptions` (escape hatch opsi GridView) untuk
+  filter row, search, context menu, RTL, dan opsi view lainnya; host adapter
+  diberi tinggi 100% agar virtualisasi bekerja konsisten.
+- 4db20b3: Pola ARIA grid: `aria-label` (opsi `label`), `aria-multiselectable`, status
+  `aria-selected` per baris (subscribe ke perubahan seleksi), `aria-busy` saat
+  loading, serta pengumuman live region untuk seleksi dan posisi fokus keyboard.
+  Adapter meneruskan `isSelected`/`selectionChanges`/`liveElement`.
+- d48e7c6: Editor sel/baris (`createCellEditor`): dblclick/F2, Enter commit, Escape cancel,
+  Tab antar-sel row mode, commitOnBlur, input sesuai tipe data, dan event
+  `onStart`/`onCommit`/`onCancel`. Adapter menerima prop `editing`.
+- 43636d1: Group summary: baris grup menampilkan `groupSummaryItems` (sum/avg/min/max/
+  count) dan `customizeText`, termasuk locale dan fallback `—` saat formatter
+  gagal. Adapter menerima prop `groupSummaryItems`.
+- 8888f97: Grouping UI: baris grup dengan `aria-expanded`, toggle expand/collapse
+  (klik/tombol), `setGrouping`, `toggleGroup`, dan label jumlah baris. Adapter
+  menerima `groupBy`/`expandedGroups`/`onGroupToggle`.
+- da9851f: Master-detail: baris detail full-width dengan load async, state loading/error,
+  template kustom, toggle `aria-expanded`, dan `setDetailExpanded`/`toggleDetail`.
+  Adapter menerima prop `masterDetail`.
+- 475e2a3: Row template dan group template: `rowTemplate` mengganti seluruh sel baris
+  (role gridcell span penuh), `groupTemplate` mengganti isi baris grup; detail
+  template sudah tersedia dari DG-068. Adapter menerima kedua prop.
+- 9953130: RTL penuh: adapter menerima `rtl`; navigasi panah, resize kolom, dan reorder
+  keyboard mengikuti arah visual; panel filter/chooser diposisikan dari sisi
+  kanan anchor. Semua CSS memakai properti logis. Test RTL core + E2E + visual.
+- 96f3244: Parity suite DG-054 mencapai 40 skenario × 4 adapter = 160 test. Adapter
+  menambah props `status`/`statusMessage`/`locale`; row renderer menambah
+  `setLocale`; skenario mencakup loading/error, locale, theme, reorder, reload
+  selection, duplicate key, prototype pollution, dan focus restoration.
+
+### Patch Changes
+
+- 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
+  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  package tidak terpublish sebagai restricted.
+- Updated dependencies [f5066ec]
+- Updated dependencies [597b067]
+- Updated dependencies [757c40d]
+- Updated dependencies [7107e68]
+- Updated dependencies [ce46aa3]
+- Updated dependencies [a6852a4]
+- Updated dependencies [4db20b3]
+- Updated dependencies [ffe5e9f]
+- Updated dependencies [77a3ee7]
+- Updated dependencies [abbfa68]
+- Updated dependencies [b7f6fe6]
+- Updated dependencies [0683643]
+- Updated dependencies [fc00bff]
+- Updated dependencies [1c7428c]
+- Updated dependencies [6d0a5fa]
+- Updated dependencies [d570848]
+- Updated dependencies [d48e7c6]
+- Updated dependencies [1401c23]
+- Updated dependencies [d6c74cc]
+- Updated dependencies [9ce367f]
+- Updated dependencies [b02799a]
+- Updated dependencies [49d3702]
+- Updated dependencies [c54d44b]
+- Updated dependencies [be49c03]
+- Updated dependencies [50d44ca]
+- Updated dependencies [cd5b8d9]
+- Updated dependencies [04e8170]
+- Updated dependencies [570e275]
+- Updated dependencies [f3ac577]
+- Updated dependencies [43636d1]
+- Updated dependencies [42d2a58]
+- Updated dependencies [8888f97]
+- Updated dependencies [bda59e2]
+- Updated dependencies [48475b7]
+- Updated dependencies [17e40f7]
+- Updated dependencies [11f1742]
+- Updated dependencies [cd5cc36]
+- Updated dependencies [f4a7254]
+- Updated dependencies [8784943]
+- Updated dependencies [a8db4d1]
+- Updated dependencies [da9851f]
+- Updated dependencies [18c158e]
+- Updated dependencies [c9ba450]
+- Updated dependencies [3da47d1]
+- Updated dependencies [3ec1e7a]
+- Updated dependencies [757c40d]
+- Updated dependencies [a111618]
+- Updated dependencies [4a84354]
+- Updated dependencies [911397a]
+- Updated dependencies [85c10d6]
+- Updated dependencies [28d20e2]
+- Updated dependencies [a851727]
+- Updated dependencies [c78bae4]
+- Updated dependencies [475e2a3]
+- Updated dependencies [3e7f973]
+- Updated dependencies [9953130]
+- Updated dependencies [72d9d49]
+- Updated dependencies [2bedbbb]
+- Updated dependencies [97aa10b]
+- Updated dependencies [1e90fb1]
+- Updated dependencies [e984910]
+- Updated dependencies [732b6c3]
+- Updated dependencies [5db2c30]
+- Updated dependencies [64a37d0]
+- Updated dependencies [53d3888]
+- Updated dependencies [4abcdc1]
+- Updated dependencies [edd250d]
+- Updated dependencies [bcdc028]
+- Updated dependencies [3720d15]
+- Updated dependencies [e48ce8e]
+- Updated dependencies [c88d409]
+- Updated dependencies [88349dd]
+- Updated dependencies [7e0aaac]
+- Updated dependencies [c41c117]
+- Updated dependencies [c0bba44]
+- Updated dependencies [96f3244]
+- Updated dependencies [f5066ec]
+- Updated dependencies [4bfc8ac]
+- Updated dependencies [73200c8]
+- Updated dependencies [8feb290]
+- Updated dependencies [01847a8]
+- Updated dependencies [168d2d7]
+- Updated dependencies [9a3aa36]
+  - @simpleui/core@1.0.0
+  - @simpleui/datagrid@1.0.0
+
 ## 1.0.0-rc.0
 
 ### Major Changes

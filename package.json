@@ -49,7 +49,8 @@
     "bench:datagrid": "RUN_PERF=1 vitest run --project browser test/browser/perf-benchmark.browser.test.ts",
     "api:report": "node tools/api-report.mjs",
     "api:report:check": "node tools/api-report.mjs --check",
-    "check:versions": "node tools/check-versions.mjs"
+    "check:versions": "node tools/check-versions.mjs",
+    "release:cdn": "node tools/cdn-check.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

@@ -1,6 +1,6 @@
 {
   "name": "@simpleui/testing",
-  "version": "1.0.0-rc.0",
+  "version": "1.0.0",
   "description": "Shared test harness, fixtures, and security payloads",
   "license": "Apache-2.0",
   "type": "module",

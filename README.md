@@ -3,10 +3,11 @@
 Library komponen UI enterprise yang framework-agnostic: **JavaScript,
 TypeScript, React, Vue, dan Angular**.
 
-> **Status:** rilis kandidat **1.0.0-rc.0** — DataGrid DG-0..DG-4 selesai +
-> DG-5 dokumentasi/API report. Runtime inti, tema, keamanan, data layer,
-> virtualizer, benchmark, visual, dan E2E sudah berjalan; 1 BLOCKED (API
-> Extractor, menunggu TypeScript 7.1).
+> **Status:** **1.0.0** — DataGrid DG-0..DG-4 selesai + DG-5 dokumentasi/API
+> report. Runtime inti, tema, keamanan, data layer, virtualizer, benchmark,
+> visual, dan E2E sudah berjalan; 1 BLOCKED (API Extractor, menunggu
+> TypeScript 7.1). Publikasi npm dilakukan lewat workflow Release.
+> **Rilis 1.0:** disiapkan 2026-11-30
 > **Mulai implementasi:** Phase 0 dimulai 2026-11-23 — lebih awal dari target
 > roadmap 2026-12-01.
 > **Komponen pertama:** DataGrid.

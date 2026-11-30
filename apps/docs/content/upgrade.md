@@ -1,9 +1,8 @@
 # Upgrade & Kompatibilitas
 
-SimpleUI belum pernah merilis versi stabil. Rilis kandidat pertama adalah
-**1.0.0-rc.0**; karena itu tidak ada API 0.x stabil yang harus dipertahankan.
-Halaman ini menjelaskan matriks kompatibilitas dan perilaku yang perlu
-diperiksa saat mengadopsi versi RC.
+SimpleUI merilis **1.0.0** setelah kandidat **1.0.0-rc.0**; tidak ada API 0.x
+stabil yang perlu dipertahankan. Halaman ini menjelaskan matriks kompatibilitas
+dan perilaku yang perlu diperiksa saat mengadopsi versi 1.0.
 
 ## Matriks kompatibilitas
 
@@ -17,13 +16,13 @@ diperiksa saat mengadopsi versi RC.
 | Angular    | **22** (standalone)                          | zoneless/OnPush                 |
 | Vitest     | **5+**                                       | hanya paket `@simpleui/testing` |
 
-## Langkah upgrade ke 1.0.0-rc.0
+## Langkah upgrade ke 1.0.0
 
 ```bash
-pnpm add @simpleui/core@1.0.0-rc.0 @simpleui/theme@1.0.0-rc.0
+pnpm add @simpleui/core@1.0.0 @simpleui/theme@1.0.0
 # tambah adapter sesuai framework
-pnpm add @simpleui/datagrid@1.0.0-rc.0 @simpleui/react@1.0.0-rc.0
-pnpm add -D @simpleui/testing@1.0.0-rc.0
+pnpm add @simpleui/datagrid@1.0.0 @simpleui/react@1.0.0
+pnpm add -D @simpleui/testing@1.0.0
 ```
 
 1. Pastikan peer dependency framework memenuhi tabel di atas.

@@ -1,5 +1,59 @@
 # @simpleui/testing
 
+## 1.0.0
+
+### Major Changes
+
+- f5066ec: SimpleUI 1.0.0-rc.0: API publik pertama untuk core, theme, DataGrid, dan empat
+  adapter (React 19, Vue 3.5, Angular 22, vanilla). Menyertakan model/data,
+  virtualisasi, editing/validasi, grouping, master-detail, export CSV/XLSX,
+  print, RTL, aksesibilitas, keamanan, dokumentasi 40 demo, dan API report.
+
+### Minor Changes
+
+- 96f3244: Parity suite DG-054 mencapai 40 skenario × 4 adapter = 160 test. Adapter
+  menambah props `status`/`statusMessage`/`locale`; row renderer menambah
+  `setLocale`; skenario mencakup loading/error, locale, theme, reorder, reload
+  selection, duplicate key, prototype pollution, dan focus restoration.
+- 97aa10b: `captureAriaSnapshot` untuk snapshot regresi struktur ARIA (role, nama, dan
+  atribut penting) — dipakai uji DataGrid dan panduan screen reader DG-057.
+- 92a5bd2: Harness test: seeded random (`createSeededRandom`, `hashSeed`), factory fixture
+  deterministik (`createRows`, `createRowFactory`, `createColumns`,
+  `SECURITY_PAYLOADS`), serta kontrak adapter
+  (`describeAdapterContract`/`runAdapterContract`) untuk parity lintas framework.
+- fd8dc89: Parity harness adapter: `@simpleui/testing/grid-parity` dengan 10 skenario inti
+  (mount/empty/update rows/columns, controlled sort/selection, page, destroy)
+  yang dijalankan untuk setiap adapter. 30 skenario lanjutan masih menunggu
+  fitur adapter diekspos.
+- 9621691: `createLeakTracker` untuk mendeteksi listener global dan timer yang tertinggal
+  setelah dispose; dipakai test 100× mount/unmount seluruh adapter (DG-085).
+
+### Patch Changes
+
+- 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
+  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  package tidak terpublish sebagai restricted.
+- 72d9d49: Parity suite diperluas dari 10 menjadi 25 skenario inti (filter/search/context
+  menu/RTL/header filter/keyboard/multi-sort/live region/dataset 1000/remount
+  100×/XSS/invalid column/concurrent update/select-all/resize), dijalankan untuk
+  4 adapter = 100 test.
+- Updated dependencies [f5066ec]
+- Updated dependencies [597b067]
+- Updated dependencies [757c40d]
+- Updated dependencies [7107e68]
+- Updated dependencies [ce46aa3]
+- Updated dependencies [7e0aaac]
+- Updated dependencies [c41c117]
+- Updated dependencies [c0bba44]
+- Updated dependencies [f5066ec]
+- Updated dependencies [4bfc8ac]
+- Updated dependencies [73200c8]
+- Updated dependencies [8feb290]
+- Updated dependencies [01847a8]
+- Updated dependencies [168d2d7]
+- Updated dependencies [9a3aa36]
+  - @simpleui/core@1.0.0
+
 ## 1.0.0-rc.0
 
 ### Major Changes
