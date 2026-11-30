@@ -1,0 +1,31 @@
+# @simpleui/charts
+
+## 1.0.0-rc.0
+
+### Major Changes
+
+- SimpleUI 1.0.0-rc.0: API publik pertama untuk core, theme, DataGrid, dan empat
+  adapter (React 19, Vue 3.5, Angular 22, vanilla). Menyertakan model/data,
+  virtualisasi, editing/validasi, grouping, master-detail, export CSV/XLSX,
+  print, RTL, aksesibilitas, keamanan, dokumentasi 40 demo, dan API report.
+
+### Patch Changes
+
+- 4bfc8ac: Perbaikan artefak rilis: `LICENSE` dan `NOTICE` kini ikut terkemas di tarball,
+  dan `@simpleui/theme` mendapat `publishConfig.access: public` agar scoped
+  package tidak terpublish sebagai restricted.
+- Updated dependencies [597b067]
+- Updated dependencies [757c40d]
+- Updated dependencies [7107e68]
+- Updated dependencies [ce46aa3]
+- Updated dependencies [7e0aaac]
+- Updated dependencies [c41c117]
+- Updated dependencies [c0bba44]
+- Updated dependencies
+- Updated dependencies [4bfc8ac]
+- Updated dependencies [73200c8]
+- Updated dependencies [8feb290]
+- Updated dependencies [01847a8]
+- Updated dependencies [168d2d7]
+- Updated dependencies [9a3aa36]
+  - @simpleui/core@1.0.0-rc.0

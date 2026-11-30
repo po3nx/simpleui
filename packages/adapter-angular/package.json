@@ -1,6 +1,6 @@
 {
   "name": "@simpleui/angular",
-  "version": "0.0.0",
+  "version": "1.0.0-rc.0",
   "description": "Angular adapter for SimpleUI",
   "license": "Apache-2.0",
   "type": "module",
