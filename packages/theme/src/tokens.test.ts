@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 const read = (file: string): string =>
-  readFileSync(new URL(file, import.meta.url), 'utf8');
+  readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 const tokensCss = read('./tokens.css');
 const baseCss = read('./base.css');

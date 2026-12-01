@@ -124,8 +124,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build core
-        run: pnpm --filter @simpleuijs/core build
+      - name: Build core + testing
+        run: pnpm --filter @simpleuijs/core --filter @simpleuijs/testing build
       - name: Benchmark
         run: pnpm --filter @simpleuijs/benchmarks bench
       - name: Upload report
