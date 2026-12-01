@@ -13,3 +13,6 @@ catalog:
 
 minimumReleaseAgeExclude:
   - tinybench@6.2.5
+
+overrides:
+  cross-spawn: 7.1.2
