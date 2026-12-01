@@ -18,6 +18,8 @@ const DOCS_PAGES = [
   'datagrid',
   'datagrid-api',
   'datagrid-a11y',
+  'rilis',
+  'monitoring',
 ];
 
 async function openDocs(page: Page, slug: string) {
