@@ -50,7 +50,8 @@
     "api:report": "node tools/api-report.mjs",
     "api:report:check": "node tools/api-report.mjs --check",
     "check:versions": "node tools/check-versions.mjs",
-    "release:cdn": "node tools/cdn-check.mjs"
+    "release:cdn": "node tools/cdn-check.mjs",
+    "release:health": "node tools/release-health.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

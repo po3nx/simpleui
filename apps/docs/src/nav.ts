@@ -5,7 +5,9 @@ import datagridA11y from '../content/datagrid-a11y.md?raw';
 import datagridApi from '../content/datagrid-api.md?raw';
 import datagrid from '../content/datagrid.md?raw';
 import instalasi from '../content/instalasi.md?raw';
+import monitoring from '../content/monitoring.md?raw';
 import pengantar from '../content/pengantar.md?raw';
+import rilis from '../content/rilis.md?raw';
 import tema from '../content/tema.md?raw';
 import upgrade from '../content/upgrade.md?raw';
 
@@ -40,6 +42,17 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         slug: 'datagrid-a11y',
         title: 'Aksesibilitas DataGrid',
         markdown: datagridA11y,
+      },
+    ],
+  },
+  {
+    title: 'Rilis',
+    pages: [
+      { slug: 'rilis', title: 'Panduan Rilis npm', markdown: rilis },
+      {
+        slug: 'monitoring',
+        title: 'Monitoring & Triage',
+        markdown: monitoring,
       },
     ],
   },
