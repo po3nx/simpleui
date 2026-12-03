@@ -16,7 +16,7 @@ Versi: **1.0.0**
 | `@simpleuijs/core` | 1.0.0 | 151 |
 | `@simpleuijs/datagrid` | 1.0.0 | 273 |
 | `@simpleuijs/icons` | 1.0.0 | 2 |
-| `@simpleuijs/pivotgrid` | 1.0.0 | 1 |
+| `@simpleuijs/pivotgrid` | 1.0.0 | 24 |
 | `@simpleuijs/react` | 1.0.0 | 5 |
 | `@simpleuijs/testing` | 1.0.0 | 14 |
 | `@simpleuijs/vanilla` | 1.0.0 | 9 |
@@ -527,11 +527,40 @@ Versi: **1.0.0**
 
 ## @simpleuijs/pivotgrid
 
-1 simbol publik.
+24 simbol publik.
 
 ### const
 
 - `PIVOTGRID_VERSION`
+
+### interface
+
+- `PivotCellClickEvent`
+- `PivotCellPreparedEvent`
+- `PivotCellReference`
+- `PivotDisposingEvent`
+- `PivotExpandEvent`
+- `PivotExportedEvent`
+- `PivotField`
+- `PivotFieldState`
+- `PivotFormat`
+- `PivotGridApi`
+- `PivotGridOptions`
+- `PivotLoadCell`
+- `PivotLoadOptions`
+- `PivotLoadResult`
+- `PivotState`
+- `PivotStateChangedEvent`
+- `PivotStateStoringOptions`
+- `PivotStore`
+
+### type
+
+- `PivotDataSourceInput`
+- `PivotDataType`
+- `PivotErrorCode`
+- `PivotFieldArea`
+- `PivotSummaryType`
 
 ## @simpleuijs/react
 
