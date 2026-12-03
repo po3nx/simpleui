@@ -1,5 +1,33 @@
 /**
- * @simpleuijs/pivotgrid — placeholder scaffold (FND-001).
- * Implementasi dimulai pada PV-1 (field model & cube).
+ * @simpleuijs/pivotgrid — kontrak publik PivotGrid.
+ *
+ * PV-002: tipe fields, data source, remote store, options, events, dan API.
+ * Implementasi cube/renderer dimulai pada PV-004+.
  */
 export const PIVOTGRID_VERSION = '1.0.0';
+
+export type {
+  PivotCellClickEvent,
+  PivotCellPreparedEvent,
+  PivotCellReference,
+  PivotDataSourceInput,
+  PivotDataType,
+  PivotDisposingEvent,
+  PivotErrorCode,
+  PivotExpandEvent,
+  PivotExportedEvent,
+  PivotField,
+  PivotFieldArea,
+  PivotFieldState,
+  PivotFormat,
+  PivotGridApi,
+  PivotGridOptions,
+  PivotLoadCell,
+  PivotLoadOptions,
+  PivotLoadResult,
+  PivotState,
+  PivotStateChangedEvent,
+  PivotStateStoringOptions,
+  PivotStore,
+  PivotSummaryType,
+} from './api/types.js';
