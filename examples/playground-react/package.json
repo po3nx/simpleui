@@ -11,12 +11,15 @@
   },
   "dependencies": {
     "@simpleuijs/core": "workspace:*",
-    "@simpleuijs/theme": "workspace:*",
+    "@simpleuijs/datagrid": "workspace:*",
     "@simpleuijs/react": "workspace:*",
+    "@simpleuijs/theme": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
     "typescript": "catalog:",
     "vite": "catalog:"
   }
