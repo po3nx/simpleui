@@ -96,6 +96,17 @@ function syncStatus(
   if (next !== previous) apply();
 }
 
+/** Teruskan perubahan visibilitas ke handler `viewOptions` bila ada. */
+function forwardVisibility(
+  options: VanillaDataGridOptions,
+  hidden: readonly string[],
+): void {
+  const fromView = options.viewOptions?.['onVisibilityChange'];
+  if (typeof fromView === 'function') {
+    (fromView as (h: readonly string[]) => void)(hidden);
+  }
+}
+
 /**
  * Handler yang tidak dikirim ulang tetap aktif: `update` parsial tidak boleh
  * mematikan interaksi yang sudah tersambung.
@@ -122,6 +133,7 @@ class VanillaDataGridImpl implements VanillaDataGrid {
   #columns: readonly ColumnState<RowRecord>[];
   #rows: readonly RowRecord[];
   #keyOf: (row: RowRecord) => Key;
+  #hidden: readonly string[] = [];
   #state = createGridStateStore();
   #view: GridView<RowRecord>;
   #renderer: RowRenderer<RowRecord>;
@@ -229,6 +241,13 @@ class VanillaDataGridImpl implements VanillaDataGrid {
           this.#renderer.setRows(this.#rows);
         }
       },
+      onVisibilityChange: (hidden) => {
+        // Kolom tersembunyi harus ikut dicabut dari baris; view hanya
+        // merender ulang header.
+        this.#hidden = hidden;
+        this.#renderer?.setColumns(this.#rendererColumns());
+        forwardVisibility(this.#options, hidden);
+      },
       onSearchChange: (query, fields) => {
         const current = this.#options;
         if (current.onSearchChange) {
@@ -248,10 +267,12 @@ class VanillaDataGridImpl implements VanillaDataGrid {
   }
 
   #rendererColumns(): readonly ColumnState<RowRecord>[] {
-    const selection = this.#view.selectionColumn;
+    const hidden = new Set(this.#hidden);
+    const columns = this.#columns.filter((column) => !hidden.has(column.id));
+    const selection = this.#view?.selectionColumn;
     return selection
-      ? [selection as ColumnState<RowRecord>, ...this.#columns]
-      : this.#columns;
+      ? [selection as ColumnState<RowRecord>, ...columns]
+      : columns;
   }
 
   update(options: VanillaDataGridOptions): void {

@@ -98,6 +98,7 @@ class ReactGridController<T extends object> {
   readonly #host: HTMLElement;
   #props: DataGridProps<T>;
   #columns: readonly ColumnState<T>[];
+  #hidden: readonly string[] = [];
   #rows: readonly T[];
   #keyOf: (row: T) => Key;
   #state = createGridStateStore();
@@ -148,6 +149,15 @@ class ReactGridController<T extends object> {
               this.#props.onSearchChange?.(query),
           }
         : {}),
+      onVisibilityChange: (hidden) => {
+        // Header dirender ulang oleh view; baris harus ikut disaring.
+        this.#hidden = hidden;
+        this.#renderer?.setColumns(this.#rendererColumns());
+        const fromView = this.#props.viewOptions?.['onVisibilityChange'];
+        if (typeof fromView === 'function') {
+          (fromView as (h: readonly string[]) => void)(hidden);
+        }
+      },
       onSelectionChange: (keys) => {
         props.onSelectionChange?.(keys);
         if (props.selectedKeys) {
@@ -171,10 +181,10 @@ class ReactGridController<T extends object> {
   }
 
   #rendererColumns(): readonly ColumnState<T>[] {
+    const hidden = new Set(this.#hidden);
+    const columns = this.#columns.filter((column) => !hidden.has(column.id));
     const selection = this.#view?.selectionColumn;
-    return selection
-      ? [selection as ColumnState<T>, ...this.#columns]
-      : this.#columns;
+    return selection ? [selection as ColumnState<T>, ...columns] : columns;
   }
 
   #createRenderer(keyOf: (row: T) => Key): RowRenderer<T> {

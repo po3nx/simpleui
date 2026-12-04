@@ -298,3 +298,49 @@ describe('Angular adapter — props renderer lanjutan', () => {
     harness.destroy();
   });
 });
+
+describe('Angular adapter — column chooser menyaring baris (regresi)', () => {
+  it('kolom tersembunyi hilang dari header dan sel baris', async () => {
+    const ui = await mount({
+      columns: COLUMNS,
+      rows: [{ id: 1, name: 'Ani', total: 10 }],
+      viewOptions: { columnChooser: true },
+    });
+
+    const ids = (selector: string): (string | null)[] =>
+      [...ui.host.querySelectorAll<HTMLElement>(selector)].map((element) =>
+        element.getAttribute('data-column-id'),
+      );
+    const firstRowCells = (): (string | null)[] => {
+      const row = ui.host.querySelector('.sui-grid__rows [role="row"]');
+      return [
+        ...(row?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []),
+      ].map((cell) => cell.getAttribute('data-column-id'));
+    };
+
+    expect(
+      ui.host.querySelectorAll('.sui-grid__row--header').length,
+    ).toBeGreaterThan(0);
+    expect(firstRowCells()).toEqual(
+      ids('.sui-grid__row--header .sui-grid__header-cell'),
+    );
+
+    ui.host.querySelector<HTMLElement>('.sui-grid__chooser-button')?.click();
+    document
+      .querySelector<HTMLElement>(
+        '.sui-grid__chooser-panel .sui-grid__chooser-option input',
+      )
+      ?.click();
+    ui.setInputs({
+      columns: COLUMNS,
+      rows: [{ id: 1, name: 'Ani', total: 10 }],
+    });
+
+    expect(ids('.sui-grid__row--header .sui-grid__header-cell')).toEqual([
+      'total',
+    ]);
+    expect(firstRowCells()).toEqual(['total']);
+
+    ui.destroy();
+  });
+});
