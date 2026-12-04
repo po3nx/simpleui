@@ -114,3 +114,54 @@ test('demo interaktif mengubah data: sort, pager, filter, cari', async ({
 
   expect(errors).toEqual([]);
 });
+
+/**
+ * DG-096: menyembunyikan kolom lalu sorting tidak boleh mengembalikan kolom
+ * tersembunyi. Render internal header sebelumnya memakai daftar kolom awal.
+ */
+test('kolom tersembunyi bertahan setelah sorting', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('http://127.0.0.1:4174/#/datagrid');
+  const grid = page.locator('.sui-docs-demo__grid');
+  const headerIds = (): Promise<(string | null)[]> =>
+    grid
+      .locator('.sui-grid__row--header .sui-grid__header-cell')
+      .evaluateAll((cells) =>
+        cells.map((cell) => cell.getAttribute('data-column-id')),
+      );
+  const rowIds = (): Promise<(string | null)[]> =>
+    grid
+      .locator('.sui-grid__rows [role="row"]')
+      .first()
+      .locator('[role="gridcell"]')
+      .evaluateAll((cells) =>
+        cells.map((cell) => cell.getAttribute('data-column-id')),
+      );
+
+  await page.locator('#demo-scenario').selectOption('column-chooser');
+  await grid.locator('.sui-grid__chooser-button').first().click();
+  await page
+    .locator('.sui-grid__chooser-panel .sui-grid__chooser-option input')
+    .first()
+    .click();
+  await expect
+    .poll(async () => (await headerIds()).length, { timeout: 5000 })
+    .toBe(4);
+
+  await grid
+    .locator('.sui-grid__header-button', { hasText: 'Total' })
+    .first()
+    .click();
+
+  await expect(
+    grid.locator('.sui-grid__row--header [data-column-id="total"]'),
+  ).toHaveAttribute('aria-sort', 'ascending');
+  await expect.poll(async () => (await headerIds()).length).toBe(4);
+  expect(await headerIds()).toEqual(await rowIds());
+  await expect(grid.locator('[role="grid"]')).toHaveAttribute(
+    'aria-colcount',
+    '4',
+  );
+  expect(errors).toEqual([]);
+});

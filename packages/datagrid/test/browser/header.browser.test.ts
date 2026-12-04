@@ -140,3 +140,46 @@ describe('header — filter dan aksesibilitas', () => {
     view.dispose();
   });
 });
+
+describe('header — kolom tersaring tidak kembali (regresi DG-096)', () => {
+  it('sorting/filter/clear mempertahankan daftar kolom terakhir', () => {
+    const container = document.createElement('div');
+    container.style.height = '300px';
+    document.body.append(container);
+    const view = createGridView<Row>({
+      container,
+      columns: COLUMNS,
+      rowCount: 5,
+    });
+    const header = view.headerElement;
+    const ids = (): (string | null)[] =>
+      [...header.querySelectorAll<HTMLElement>('.sui-grid__header-cell')].map(
+        (cell) => cell.getAttribute('data-column-id'),
+      );
+
+    // Simulasikan kolom `name` disembunyikan oleh column chooser: view merender
+    // daftar yang sudah tersaring.
+    const filtered = COLUMNS.filter((column) => column.id !== 'name');
+    view.setColumns(filtered);
+    expect(ids()).toEqual(['id', 'locked']);
+
+    // Sebelum perbaikan, setiap render internal memakai `options.columns`
+    // sehingga kolom tersembunyi muncul kembali.
+    view.setSorting([{ selector: 'id', desc: false }]);
+    expect(ids()).toEqual(['id', 'locked']);
+
+    header
+      .querySelector<HTMLButtonElement>('[data-column-id="id"] button')
+      ?.click();
+    expect(ids()).toEqual(['id', 'locked']);
+
+    view.clearSorting();
+    expect(ids()).toEqual(['id', 'locked']);
+
+    view.setFilteredColumns(['id']);
+    expect(ids()).toEqual(['id', 'locked']);
+
+    view.dispose();
+    container.remove();
+  });
+});
