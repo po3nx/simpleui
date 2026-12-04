@@ -40,3 +40,20 @@ export {
   pivotCellKey,
   validatePivotPath,
 } from './security/path.js';
+
+export {
+  createPivotFieldModel,
+  MAX_PIVOT_LEVELS,
+  MAX_PIVOT_MEASURES,
+  PivotFieldError,
+  validatePivotFields,
+  type PivotFieldIssue,
+  type PivotFieldModel,
+} from './model/fields.js';
+export {
+  filterPivotMembers,
+  inferPivotDataType,
+  isPivotBlank,
+  sortPivotMembers,
+  type PivotSortOptions,
+} from './model/members.js';

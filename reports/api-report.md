@@ -16,7 +16,7 @@ Versi: **1.0.0**
 | `@simpleuijs/core` | 1.0.0 | 151 |
 | `@simpleuijs/datagrid` | 1.0.0 | 273 |
 | `@simpleuijs/icons` | 1.0.0 | 2 |
-| `@simpleuijs/pivotgrid` | 1.0.0 | 30 |
+| `@simpleuijs/pivotgrid` | 1.0.0 | 42 |
 | `@simpleuijs/react` | 1.0.0 | 5 |
 | `@simpleuijs/testing` | 1.0.0 | 14 |
 | `@simpleuijs/vanilla` | 1.0.0 | 9 |
@@ -527,22 +527,31 @@ Versi: **1.0.0**
 
 ## @simpleuijs/pivotgrid
 
-30 simbol publik.
+42 simbol publik.
 
 ### class
 
+- `PivotFieldError`
 - `PivotPathError`
 
 ### const
 
+- `MAX_PIVOT_LEVELS`
+- `MAX_PIVOT_MEASURES`
 - `MAX_PIVOT_PATH_DEPTH`
 - `MAX_PIVOT_PATH_SEGMENT_LENGTH`
 - `PIVOTGRID_VERSION`
 
 ### function
 
+- `createPivotFieldModel`
 - `encodePivotPath`
+- `filterPivotMembers`
+- `inferPivotDataType`
+- `isPivotBlank`
 - `pivotCellKey`
+- `sortPivotMembers`
+- `validatePivotFields`
 - `validatePivotPath`
 
 ### interface
@@ -554,6 +563,8 @@ Versi: **1.0.0**
 - `PivotExpandEvent`
 - `PivotExportedEvent`
 - `PivotField`
+- `PivotFieldIssue`
+- `PivotFieldModel`
 - `PivotFieldState`
 - `PivotFormat`
 - `PivotGridApi`
@@ -561,6 +572,7 @@ Versi: **1.0.0**
 - `PivotLoadCell`
 - `PivotLoadOptions`
 - `PivotLoadResult`
+- `PivotSortOptions`
 - `PivotState`
 - `PivotStateChangedEvent`
 - `PivotStateStoringOptions`
