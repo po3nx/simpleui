@@ -312,10 +312,28 @@ importers:
       '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simpleuijs/datagrid':
+        specifier: workspace:*
+        version: link:../../packages/datagrid
       '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
     devDependencies:
+      '@angular/compiler':
+        specifier: 22.3.0
+        version: 22.3.0
+      '@angular/core':
+        specifier: 22.3.0
+        version: 22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)
+      '@angular/platform-browser':
+        specifier: 22.3.0
+        version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      tslib:
+        specifier: ^2.9.1
+        version: 2.9.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -328,6 +346,9 @@ importers:
       '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simpleuijs/datagrid':
+        specifier: workspace:*
+        version: link:../../packages/datagrid
       '@simpleuijs/react':
         specifier: workspace:*
         version: link:../../packages/adapter-react
@@ -341,6 +362,12 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.3)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -353,6 +380,9 @@ importers:
       '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simpleuijs/datagrid':
+        specifier: workspace:*
+        version: link:../../packages/datagrid
       '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
@@ -372,6 +402,9 @@ importers:
       '@simpleuijs/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simpleuijs/datagrid':
+        specifier: workspace:*
+        version: link:../../packages/datagrid
       '@simpleuijs/theme':
         specifier: workspace:*
         version: link:../../packages/theme
