@@ -21,7 +21,7 @@ pnpm --filter @simpleuijs/docs test     # test router/manifest
 
 ## Deploy
 
-Dokumentasi publik: **https://po3nx.github.io/simpleUI/**
+Dokumentasi publik: **https://po3nx.github.io/simpleui/**
 
 `.github/workflows/docs-pages.yml` membangun paket, membangun docs dengan
 `DOCS_BASE=./` (base relatif supaya tidak bergantung kapitalisasi path repo),

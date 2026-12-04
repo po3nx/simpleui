@@ -97,7 +97,7 @@ Jika browser disimpan di dalam workspace (mis. lingkungan sandbox), tambahkan
 
 ## Dokumentasi
 
-Dokumentasi publik: **https://po3nx.github.io/simpleUI/** (deploy otomatis dari
+Dokumentasi publik: **https://po3nx.github.io/simpleui/** (deploy otomatis dari
 `main` lewat `.github/workflows/docs-pages.yml`).
 
 Situsnya ada di `apps/docs`; jalankan lokal dengan:
