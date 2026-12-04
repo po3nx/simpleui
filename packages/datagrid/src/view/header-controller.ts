@@ -201,6 +201,8 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
   readonly #widths = new Map<string, number>();
   #sortBy: readonly SortDescriptor[];
   #filtered: Set<string>;
+  /** Daftar kolom terakhir yang dirender (bisa sudah tersaring hidden). */
+  #renderedColumns: readonly ColumnState<T>[] | null = null;
 
   constructor(options: HeaderControllerOptions<T>) {
     this.#options = options;
@@ -212,7 +214,7 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
     this.#resize = createResizeAttacher(options, (columnId, width) => {
       this.#widths.set(columnId, width);
       // Band di atas kolom ikut melebar/menyempit saat drag maupun commit.
-      syncBandWidths(options.element, options.columns, this.#widths);
+      syncBandWidths(options.element, this.#currentColumns(), this.#widths);
     });
     this.#reorder = createReorderHandlers(options);
     this.#headerFilter =
@@ -255,7 +257,7 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
       ? []
       : toggleSort(this.#options.columns, this.#sortBy, columnId, { multi });
     this.#sortBy = next;
-    this.render(this.#options.columns);
+    this.render(this.#currentColumns());
     this.#options.onSortChange?.(next);
     this.#announce(sortLabel(next, this.#options.columns));
   }
@@ -270,7 +272,14 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
     });
   }
 
+  /** Daftar kolom terkini: render internal tidak boleh mengembalikan kolom
+   * tersembunyi yang sudah disaring view. */
+  #currentColumns(): readonly ColumnState<T>[] {
+    return this.#renderedColumns ?? this.#options.columns;
+  }
+
   render(columns: readonly ColumnState<T>[]): void {
+    this.#renderedColumns = columns;
     const effective = this.#effectiveColumns(columns);
     const visible = getVisibleColumns(effective);
     const selectors = new Set(
@@ -310,19 +319,19 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
 
   setSorting(next: readonly SortDescriptor[]): void {
     this.#sortBy = next;
-    this.render(this.#options.columns);
+    this.render(this.#currentColumns());
   }
 
   clearSorting(): void {
     this.#sortBy = [];
-    this.render(this.#options.columns);
+    this.render(this.#currentColumns());
     this.#options.onSortChange?.([]);
     this.#announce(sortLabel([], this.#options.columns));
   }
 
   setFilteredColumns(columnIds: readonly string[]): void {
     this.#filtered = new Set(columnIds);
-    this.render(this.#options.columns);
+    this.render(this.#currentColumns());
   }
 
   dispose(): void {
