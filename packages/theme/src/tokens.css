@@ -99,6 +99,8 @@
     /* Z-index */
     --sui-z-dropdown: 1000;
     --sui-z-sticky: 1100;
+    /* Popover mengambang (chooser) harus di atas header sticky grid. */
+    --sui-z-popover: 1200;
     --sui-z-modal: 1300;
     --sui-z-toast: 1400;
     --sui-z-tooltip: 1500;
