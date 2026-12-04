@@ -97,16 +97,19 @@ Jika browser disimpan di dalam workspace (mis. lingkungan sandbox), tambahkan
 
 ## Dokumentasi
 
-Situs dokumentasi ada di `apps/docs`:
+Dokumentasi publik: **https://po3nx.github.io/simpleUI/** (deploy otomatis dari
+`main` lewat `.github/workflows/docs-pages.yml`).
+
+Situsnya ada di `apps/docs`; jalankan lokal dengan:
 
 ```bash
 pnpm build
 pnpm --filter @simpleuijs/docs dev
 ```
 
-Isinya: pengantar, instalasi, **upgrade & kompatibilitas**, tema/token,
-aksesibilitas, 40 demo DataGrid interaktif, API reference, dan panduan
-aaksesibilitas DataGrid.
+Isinya: pengantar, instalasi per adapter, **upgrade & kompatibilitas**,
+tema/token, aksesibilitas, 40 demo DataGrid interaktif, API reference, panduan
+aksesibilitas DataGrid, serta contoh pemakaian export/cetak/editing.
 
 Plan produk, ADR, handbook rekayasa, dan tracking task dikelola di repositori
 privat terpisah dan tidak dipublikasikan. Repositori ini memuat kode library,
