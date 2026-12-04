@@ -30,7 +30,9 @@ test('galeri 40 demo DataGrid dapat dirender dan diganti', async ({ page }) => {
 
   await page.locator('#demo-scenario').selectOption('kosong');
   await expect(
-    page.locator('.sui-docs-demo__grid .sui-grid__row--data'),
+    page.locator(
+      '.sui-docs-demo__grid .sui-grid__row:not(.sui-grid__row--header)',
+    ),
   ).toHaveCount(0);
   expect(errors).toEqual([]);
 });
