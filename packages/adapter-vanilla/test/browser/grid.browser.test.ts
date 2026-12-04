@@ -340,3 +340,61 @@ describe('vanilla adapter — props renderer lanjutan', () => {
     host.remove();
   });
 });
+
+describe('vanilla DataGrid — controlled state (regresi)', () => {
+  it('sort yang di-update konsumen tidak ditimpa opsi lama', () => {
+    const host = createHost();
+    const seen: string[] = [];
+    const options = (extra: Partial<VanillaDataGridOptions> = {}) =>
+      baseOptions({ sortBy: [], ...extra });
+    const grid = createDataGrid(
+      host,
+      options({
+        onSortChange: (next) => {
+          seen.push(
+            next
+              .map((entry) => `${entry.selector}:${String(entry.desc)}`)
+              .join(','),
+          );
+          // Konsumen memperbarui state sendiri, lalu meneruskannya ke grid.
+          grid.update(options({ sortBy: next }));
+        },
+      }),
+    );
+
+    header(host, 'Total')?.querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(seen).toEqual(['total:false']);
+    // Sebelum perbaikan, adapter memulihkan `sortBy` hasil tangkapan saat grid
+    // dibuat sehingga indikator kembali "none" walau data sudah diurutkan.
+    expect(header(host, 'Total')?.getAttribute('aria-sort')).toBe('ascending');
+
+    grid.destroy();
+    host.remove();
+  });
+
+  it('seleksi yang di-update konsumen tidak dibatalkan opsi lama', () => {
+    const host = createHost();
+    const options = (extra: Partial<VanillaDataGridOptions> = {}) =>
+      baseOptions({ selectionMode: 'multiple', selectedKeys: [], ...extra });
+    const grid = createDataGrid(
+      host,
+      options({
+        onSelectionChange: (keys) => {
+          grid.update(options({ selectedKeys: keys }));
+        },
+      }),
+    );
+
+    host.querySelector<HTMLInputElement>('.sui-grid__select')?.click();
+
+    // Sebelum perbaikan, adapter memulihkan `selectedKeys: []` (nilai saat grid
+    // dibuat) sehingga seleksi langsung batal.
+    expect(
+      host.querySelectorAll('.sui-grid__row[aria-selected="true"]'),
+    ).toHaveLength(2);
+
+    grid.destroy();
+    host.remove();
+  });
+});

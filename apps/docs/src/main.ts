@@ -2,7 +2,7 @@ import '@simpleuijs/theme/styles.css';
 import './style.css';
 
 import { classNames, createElement, setAttributes } from '@simpleuijs/core';
-import { mountDatagridDemos } from './demo/datagrid-demos.js';
+import { mountDatagridDemos } from './demo/datagrid-gallery.js';
 import { mountVirtualList } from './demo/virtual-list.js';
 import { renderMarkdown } from './markdown.js';
 import { NAV_SECTIONS } from './nav.js';

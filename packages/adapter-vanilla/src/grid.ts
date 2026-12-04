@@ -192,21 +192,24 @@ class VanillaDataGridImpl implements VanillaDataGrid {
       ...(options.selectedKeys !== undefined
         ? { selectedKeys: options.selectedKeys }
         : {}),
+      // Callback memakai opsi TERKINI (`this.#options`), bukan hasil tangkapan
+      // saat grid dibuat: konsumen yang memanggil `update()` di dalam handler
+      // tidak boleh ditimpa balik dengan nilai lama.
       onSortChange: (next) => {
-        options.onSortChange?.(next);
-        if (options.sortBy) this.#view.setSorting(options.sortBy);
+        this.#options.onSortChange?.(next);
+        const controlled = this.#options.sortBy;
+        if (controlled) this.#view.setSorting(controlled);
       },
-      onPageChange: (state) => options.onPageChange?.(state),
+      onPageChange: (state) => this.#options.onPageChange?.(state),
       onSelectionChange: (keys) => {
-        options.onSelectionChange?.(keys);
-        if (options.selectedKeys) {
-          this.#view.setSelection(options.selectedKeys);
+        this.#options.onSelectionChange?.(keys);
+        const controlled = this.#options.selectedKeys;
+        if (controlled) {
+          this.#view.setSelection(controlled);
           this.#renderer.setRows(this.#rows);
         }
       },
-      ...(options.onSearchChange !== undefined
-        ? { onSearchChange: (query: string) => options.onSearchChange?.(query) }
-        : {}),
+      onSearchChange: (query: string) => this.#options.onSearchChange?.(query),
     });
   }
 
