@@ -306,15 +306,20 @@ export function createHeaderRow<T extends object>(
   return row;
 }
 
-/** Lebar band = jumlah lebar daun yang terlihat (pakai lebar terkini bila ada). */
-function bandWidth<T extends object>(
-  band: ColumnState<T>,
+/** Lebar sel band = jumlah lebar daun; kolom biasa memakai lebarnya sendiri. */
+function bandCellWidth<T extends object>(
+  column: ColumnState<T>,
   widths: ReadonlyMap<string, number>,
 ): number {
-  return getVisibleColumns(band.children ?? []).reduce((sum, leaf) => {
-    const fallback = typeof leaf.width === 'number' ? leaf.width : 0;
-    return sum + (widths.get(leaf.id) ?? fallback);
-  }, 0);
+  const fallback = (entry: ColumnState<T>): number =>
+    widths.get(entry.id) ?? (typeof entry.width === 'number' ? entry.width : 0);
+  if (!column.children || column.children.length === 0) {
+    return fallback(column);
+  }
+  return getVisibleColumns(column.children).reduce(
+    (sum, leaf) => sum + bandCellWidth(leaf, widths),
+    0,
+  );
 }
 
 /**
@@ -329,13 +334,14 @@ export function syncBandWidths<T extends object>(
   const row = headerElement.querySelector('.sui-grid__row--band');
   if (!row) return;
   const cells = [...row.children];
-  const bands = columns.filter((column) => column.visible);
-  bands.forEach((band, index) => {
-    const cell = cells[index];
-    if (cell instanceof HTMLElement) {
-      cell.style.flexBasis = `${bandWidth(band, widths)}px`;
-    }
-  });
+  columns
+    .filter((column) => column.visible)
+    .forEach((column, index) => {
+      const cell = cells[index];
+      if (cell instanceof HTMLElement) {
+        cell.style.flexBasis = `${bandCellWidth(column, widths)}px`;
+      }
+    });
 }
 
 /** Baris header band (DG-069) untuk satu level band teratas. */
@@ -344,7 +350,10 @@ export function createBandRow<T extends object>(
   entries: readonly ColumnLayoutEntry<T>[],
 ): HTMLElement | null {
   const top = columns.filter((column) => column.visible);
-  if (top.length === 0 || top.some((column) => !column.children)) return null;
+  const hasBand = top.some(
+    (column) => column.children !== undefined && column.children.length > 0,
+  );
+  if (top.length === 0 || !hasBand) return null;
   const widths = new Map(
     entries.map((entry) => [entry.column.id, entry.width]),
   );
@@ -352,19 +361,30 @@ export function createBandRow<T extends object>(
     className: 'sui-grid__row sui-grid__row--band',
   });
   setAttributes(row, { role: 'row' });
-  for (const band of top) {
-    const leaves = getVisibleColumns(band.children ?? []);
-    const width = bandWidth(band, widths);
+  for (const column of top) {
+    const width = bandCellWidth(column, widths);
+    const leaves = getVisibleColumns(column.children ?? []);
+    if (leaves.length === 0) {
+      // Kolom non-band (mis. kolom seleksi) memakai sel penyeimbang agar band
+      // berikutnya tetap sejajar dengan kolom di bawahnya.
+      const spacer = createElement('div', {
+        className: 'sui-grid__header-cell sui-grid__header-cell--band-spacer',
+      });
+      spacer.style.flexBasis = `${width}px`;
+      spacer.setAttribute('aria-hidden', 'true');
+      row.append(spacer);
+      continue;
+    }
     const cell = createElement('div', {
       className: 'sui-grid__header-cell sui-grid__header-cell--band',
     });
     setAttributes(cell, {
       role: 'columnheader',
       'aria-colspan': String(leaves.length),
-      'aria-label': band.caption,
+      'aria-label': column.caption,
     });
     cell.style.flexBasis = `${width}px`;
-    cell.textContent = band.caption;
+    cell.textContent = column.caption;
     row.append(cell);
   }
   return row;
