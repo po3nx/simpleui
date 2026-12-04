@@ -77,6 +77,6 @@ impor komponen di dalam boundary klien karena adapter memakai `document`.
 
 ## Langkah berikutnya
 
-- [Mulai cepat DataGrid](#/datagrid)
-- [API Reference](#/datagrid-api)
-- [Aksesibilitas](#/datagrid-a11y)
+Lanjutkan ke [mulai cepat DataGrid](#/datagrid) untuk kolom, data, dan event
+pertama, lalu lihat [API Reference](#/datagrid-api) untuk daftar opsi lengkap.
+Panduan keyboard dan ARIA ada di [aksesibilitas DataGrid](#/datagrid-a11y).
