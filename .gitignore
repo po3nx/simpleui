@@ -38,3 +38,6 @@ sbom.json
 
 # Artefak test Vitest (screenshot kegagalan)
 .vitest
+
+# Pnpm home sementara di workspace (sandbox)
+.pnpm-home/

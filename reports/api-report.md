@@ -16,7 +16,7 @@ Versi: **1.0.0**
 | `@simpleuijs/core` | 1.0.0 | 151 |
 | `@simpleuijs/datagrid` | 1.0.0 | 273 |
 | `@simpleuijs/icons` | 1.0.0 | 2 |
-| `@simpleuijs/pivotgrid` | 1.0.0 | 24 |
+| `@simpleuijs/pivotgrid` | 1.0.0 | 30 |
 | `@simpleuijs/react` | 1.0.0 | 5 |
 | `@simpleuijs/testing` | 1.0.0 | 14 |
 | `@simpleuijs/vanilla` | 1.0.0 | 9 |
@@ -527,11 +527,23 @@ Versi: **1.0.0**
 
 ## @simpleuijs/pivotgrid
 
-24 simbol publik.
+30 simbol publik.
+
+### class
+
+- `PivotPathError`
 
 ### const
 
+- `MAX_PIVOT_PATH_DEPTH`
+- `MAX_PIVOT_PATH_SEGMENT_LENGTH`
 - `PIVOTGRID_VERSION`
+
+### function
+
+- `encodePivotPath`
+- `pivotCellKey`
+- `validatePivotPath`
 
 ### interface
 
