@@ -19,8 +19,16 @@ pnpm --filter @simpleuijs/docs test     # test router/manifest
   (hanya baris di viewport yang masuk DOM).
 - Pengalih tema (`light`/`dark`/`high-contrast`) dan density dari token.
 
+## Deploy
+
+Dokumentasi publik: **https://po3nx.github.io/simpleUI/**
+
+`.github/workflows/docs-pages.yml` membangun paket, membangun docs dengan
+`DOCS_BASE=./` (base relatif supaya tidak bergantung kapitalisasi path repo),
+lalu men-deploy ke GitHub Pages setiap `main` berubah pada `apps/docs/**`,
+`packages/**`, atau lockfile. Deploy hanya dari `main`, tidak dari PR.
+
 ## Catatan
 
-Situs ini belum memuat API reference yang di-generate; itu menyusul bersama
-komponen (FND-029). Deploy dan versioning docs per minor ditangani pada fase
-rilis.
+Situs ini belum memuat API reference hasil generate otomatis; itu menyusul
+bersama FND-029 (API Extractor, menunggu TypeScript 7.1).
