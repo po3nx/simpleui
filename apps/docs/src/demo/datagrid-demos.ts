@@ -1,14 +1,12 @@
 import { ArrayStore } from '@simpleuijs/core';
-import {
-  createDataGrid,
-  type VanillaDataGrid,
-  type VanillaDataGridOptions,
-} from '@simpleuijs/vanilla';
+import type { VanillaDataGridOptions } from '@simpleuijs/vanilla';
 import '@simpleuijs/datagrid/styles.css';
 
 /**
  * Katalog 40 demo DataGrid (DG-086). Setiap entri adalah konfigurasi nyata yang
  * dirender dengan adapter vanilla di halaman dokumentasi.
+ *
+ * Mount + interaksi (sort/filter/cari/paging) ada di `datagrid-gallery.ts`.
  */
 
 type Row = Record<string, unknown>;
@@ -99,13 +97,11 @@ export const DEMO_SCENARIOS: readonly DatagridDemo[] = [
     'Dasar',
     'Grid dengan kolom teks, angka, boolean, dan tanggal.',
   ),
-  demo('pager-5', 'Pager 5 baris', 'Halaman kecil dengan total 24 baris.', {
-    rows: ROWS.slice(0, 5),
-    options: { pageSize: 5, totalCount: ROWS.length },
+  demo('pager-5', 'Pager 5 baris', '24 baris, 5 baris per halaman.', {
+    options: { pageSize: 5 },
   }),
-  demo('pager-10', 'Pager 10 baris', 'Ukuran halaman default 10.', {
-    rows: ROWS.slice(0, 10),
-    options: { pageSize: 10, totalCount: ROWS.length },
+  demo('pager-10', 'Pager 10 baris', '24 baris, 10 baris per halaman.', {
+    options: { pageSize: 10 },
   }),
   demo(
     'sort-total',
@@ -336,50 +332,3 @@ export const DEMO_SCENARIOS: readonly DatagridDemo[] = [
   ),
   demo('kosong', 'Data kosong', 'Grid tanpa baris.', { rows: [] }),
 ];
-
-/** Pasang galeri demo; mengembalikan cleanup untuk router dokumentasi. */
-export function mountDatagridDemos(root: HTMLElement): () => void {
-  root.replaceChildren();
-  const controls = document.createElement('div');
-  controls.className = 'sui-docs-demo__controls';
-  const label = document.createElement('label');
-  label.textContent = 'Skenario';
-  label.htmlFor = 'demo-scenario';
-  const select = document.createElement('select');
-  select.id = 'demo-scenario';
-  for (const scenario of DEMO_SCENARIOS) {
-    const option = document.createElement('option');
-    option.value = scenario.id;
-    option.textContent = `${String(DEMO_SCENARIOS.indexOf(scenario) + 1)}. ${scenario.title}`;
-    select.append(option);
-  }
-  label.append(select);
-  const description = document.createElement('p');
-  description.className = 'sui-docs-demo__description';
-  controls.append(label, description);
-  const host = document.createElement('div');
-  host.className = 'sui-docs-demo__grid';
-  root.append(controls, host);
-
-  let grid: VanillaDataGrid | null = null;
-  const render = (id: string): void => {
-    const scenario =
-      DEMO_SCENARIOS.find((entry) => entry.id === id) ?? DEMO_SCENARIOS[0];
-    if (!scenario) return;
-    description.textContent = `${scenario.description} (${scenario.rows.length} baris)`;
-    grid?.destroy();
-    host.replaceChildren();
-    grid = createDataGrid(host, {
-      columns: scenario.columns,
-      rows: scenario.rows,
-      keyExpr: 'id',
-      ...scenario.options,
-    });
-  };
-  select.addEventListener('change', () => render(select.value));
-  render(DEMO_SCENARIOS[0]?.id ?? 'dasar');
-  return () => {
-    grid?.destroy();
-    root.replaceChildren();
-  };
-}

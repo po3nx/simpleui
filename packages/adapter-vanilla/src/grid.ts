@@ -96,6 +96,26 @@ function syncStatus(
   if (next !== previous) apply();
 }
 
+/**
+ * Handler yang tidak dikirim ulang tetap aktif: `update` parsial tidak boleh
+ * mematikan interaksi yang sudah tersambung.
+ */
+function withPreservedHandlers(
+  next: VanillaDataGridOptions,
+  previous: VanillaDataGridOptions,
+): VanillaDataGridOptions {
+  const keep = <K extends keyof VanillaDataGridOptions>(
+    key: K,
+  ): VanillaDataGridOptions[K] => next[key] ?? previous[key];
+  return {
+    ...next,
+    onSortChange: keep('onSortChange'),
+    onPageChange: keep('onPageChange'),
+    onSelectionChange: keep('onSelectionChange'),
+    onSearchChange: keep('onSearchChange'),
+  };
+}
+
 class VanillaDataGridImpl implements VanillaDataGrid {
   readonly element: HTMLElement;
   #options: VanillaDataGridOptions;
@@ -192,21 +212,38 @@ class VanillaDataGridImpl implements VanillaDataGrid {
       ...(options.selectedKeys !== undefined
         ? { selectedKeys: options.selectedKeys }
         : {}),
+      // Callback memakai opsi TERKINI (`this.#options`), bukan hasil tangkapan
+      // saat grid dibuat: konsumen yang memanggil `update()` di dalam handler
+      // tidak boleh ditimpa balik dengan nilai lama.
       onSortChange: (next) => {
-        options.onSortChange?.(next);
-        if (options.sortBy) this.#view.setSorting(options.sortBy);
+        this.#options.onSortChange?.(next);
+        const controlled = this.#options.sortBy;
+        if (controlled) this.#view.setSorting(controlled);
       },
-      onPageChange: (state) => options.onPageChange?.(state),
+      onPageChange: (state) => this.#options.onPageChange?.(state),
       onSelectionChange: (keys) => {
-        options.onSelectionChange?.(keys);
-        if (options.selectedKeys) {
-          this.#view.setSelection(options.selectedKeys);
+        this.#options.onSelectionChange?.(keys);
+        const controlled = this.#options.selectedKeys;
+        if (controlled) {
+          this.#view.setSelection(controlled);
           this.#renderer.setRows(this.#rows);
         }
       },
-      ...(options.onSearchChange !== undefined
-        ? { onSearchChange: (query: string) => options.onSearchChange?.(query) }
-        : {}),
+      onSearchChange: (query, fields) => {
+        const current = this.#options;
+        if (current.onSearchChange) {
+          current.onSearchChange(query);
+          return;
+        }
+        // Handler boleh datang dari `viewOptions` (dipakai parity harness).
+        const fromView = current.viewOptions?.['onSearchChange'];
+        if (typeof fromView === 'function') {
+          (fromView as (q: string, f: readonly string[]) => void)(
+            query,
+            fields,
+          );
+        }
+      },
     });
   }
 
@@ -240,7 +277,7 @@ class VanillaDataGridImpl implements VanillaDataGrid {
       itemCount: this.#rows.length,
     });
     const previous = this.#options;
-    this.#options = options;
+    this.#options = withPreservedHandlers(options, previous);
     syncLocale(options.locale, previous.locale, this.#renderer);
     syncStatus(options.status, previous.status, () => this.#applyStatus());
     if (
