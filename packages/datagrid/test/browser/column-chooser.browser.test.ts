@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import '../../../theme/src/tokens.css';
 import '../../src/styles/grid.css';
 import { normalizeColumnModel } from '../../src/model/columns.js';
 import { createGridStateStore } from '../../src/model/state.js';
@@ -184,5 +185,46 @@ describe('column chooser — persistensi', () => {
     expect(JSON.parse(raw)['hiddenColumns']).toContain('total');
 
     cleanup(grid, container);
+  });
+});
+
+describe('column chooser di atas header sticky (regresi)', () => {
+  it('panel tidak tertutup header grid', () => {
+    const container = document.createElement('div');
+    container.style.width = '700px';
+    container.style.marginBlockStart = '120px';
+    document.body.append(container);
+    const grid = createGridView<Row>({
+      container,
+      columns: COLUMNS,
+      rowCount: 5,
+      columnChooser: true,
+    });
+
+    grid.columnChooser?.open(
+      grid.headerElement.querySelector<HTMLElement>(
+        '.sui-grid__chooser-button',
+      ) ?? grid.element,
+    );
+
+    const panel = document.querySelector<HTMLElement>(
+      '.sui-grid__chooser-panel',
+    );
+    expect(panel).not.toBeNull();
+    if (!panel) return;
+
+    const panelZ = Number(getComputedStyle(panel).zIndex);
+    const headerZ = Number(getComputedStyle(grid.headerElement).zIndex);
+    expect(panelZ).toBeGreaterThan(headerZ);
+
+    // Titik di dalam panel harus mengenai panel, bukan header/elemen lain.
+    const rect = panel.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + 8, rect.top + 8);
+    expect(panel.contains(hit)).toBe(true);
+
+    grid.columnChooser?.close();
+    panel.remove();
+    grid.dispose();
+    container.remove();
   });
 });

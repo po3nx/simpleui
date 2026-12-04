@@ -11,6 +11,7 @@ import { computeColumnLayout } from './column-virtualizer.js';
 import {
   createBandRow,
   createHeaderRow,
+  syncBandWidths,
   type HeaderRenderContext,
 } from './header-renderer.js';
 import { TemplateManager } from './template-manager.js';
@@ -210,6 +211,8 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
     );
     this.#resize = createResizeAttacher(options, (columnId, width) => {
       this.#widths.set(columnId, width);
+      // Band di atas kolom ikut melebar/menyempit saat drag maupun commit.
+      syncBandWidths(options.element, options.columns, this.#widths);
     });
     this.#reorder = createReorderHandlers(options);
     this.#headerFilter =

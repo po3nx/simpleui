@@ -499,7 +499,8 @@
 
 .sui-grid__chooser-panel {
   position: fixed;
-  z-index: var(--sui-z-dropdown);
+  /* Header sticky memakai --sui-z-sticky; popover harus di atasnya. */
+  z-index: var(--sui-z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--sui-space-1);

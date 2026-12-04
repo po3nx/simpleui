@@ -182,3 +182,68 @@ describe('column resize — persistensi', () => {
     container.remove();
   });
 });
+
+describe('band header ikut resize (regresi DG-069)', () => {
+  it('lebar sel band mengikuti jumlah lebar kolom daun', () => {
+    const container = document.createElement('div');
+    container.style.height = '200px';
+    container.style.width = '600px';
+    document.body.append(container);
+
+    const columns = normalizeColumnModel<Row>([
+      {
+        caption: 'Karyawan',
+        // Key input untuk anak band adalah `columns` (ColumnState: `children`).
+        columns: [
+          { dataField: 'id', caption: 'ID', width: 100 },
+          { dataField: 'name', caption: 'Nama', width: 150 },
+        ],
+      },
+    ]);
+    const grid = createGridView<Row>({ container, columns, rowCount: 3 });
+    const renderer = createRowRenderer<Row>({
+      gridElement: grid.element,
+      viewportElement: grid.viewportElement,
+      spacerElement: grid.spacerElement,
+      rowsElement: grid.rowsElement,
+      columns,
+      rows: [{ id: 1, name: 'Ani' }],
+      keyOf: (row) => row.id,
+    });
+
+    const bandCell = (): HTMLElement | null =>
+      grid.headerElement.querySelector('.sui-grid__header-cell--band');
+    const leafWidth = (columnId: string): number =>
+      grid.headerElement
+        .querySelector<HTMLElement>(`[data-column-id="${columnId}"]`)
+        ?.getBoundingClientRect().width ?? 0;
+    const bandWidth = (): number =>
+      bandCell()?.getBoundingClientRect().width ?? 0;
+
+    expect(bandCell()).not.toBeNull();
+    expect(Math.round(bandWidth())).toBe(
+      Math.round(leafWidth('id') + leafWidth('name')),
+    );
+
+    // Resize kolom daun kedua; sebelum perbaikan lebar band tidak berubah.
+    const before = bandWidth();
+    const handle = grid.headerElement.querySelector<HTMLElement>(
+      '[data-column-id="name"] .sui-grid__resize-handle',
+    );
+    handle?.focus();
+    for (let index = 0; index < 4; index += 1) {
+      handle?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+    }
+
+    expect(Math.round(bandWidth())).toBe(
+      Math.round(leafWidth('id') + leafWidth('name')),
+    );
+    expect(bandWidth()).toBeGreaterThan(before);
+
+    renderer.dispose();
+    grid.dispose();
+    container.remove();
+  });
+});

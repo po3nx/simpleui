@@ -398,3 +398,124 @@ describe('vanilla DataGrid — controlled state (regresi)', () => {
     host.remove();
   });
 });
+
+describe('vanilla DataGrid — seleksi sinkron header dan baris (regresi)', () => {
+  const manyRows = Array.from({ length: 12 }, (_, index) => ({
+    id: index + 1,
+    name: `Baris ${String(index + 1)}`,
+    total: (index + 1) * 10,
+  }));
+
+  const state = (host: HTMLElement) => {
+    const header = host.querySelector<HTMLInputElement>(
+      '.sui-grid__header .sui-grid__select',
+    );
+    const rows = [
+      ...host.querySelectorAll<HTMLElement>('.sui-grid__row'),
+    ].filter((row) => !row.hidden && row.querySelector('[role="gridcell"]'));
+    return {
+      header: header
+        ? header.indeterminate
+          ? 'indeterminate'
+          : String(header.checked)
+        : null,
+      selected: rows.filter(
+        (row) => row.getAttribute('aria-selected') === 'true',
+      ).length,
+      checked: rows.filter(
+        (row) =>
+          row.querySelector<HTMLInputElement>('.sui-grid__select')?.checked,
+      ).length,
+      rows: rows.length,
+    };
+  };
+
+  it('header mengikuti baris, dan select-all memilih semua baris halaman', () => {
+    const host = createHost();
+    const grid = createDataGrid(
+      host,
+      baseOptions({
+        rows: manyRows,
+        pageSize: 12,
+        selectionMode: 'multiple',
+      }),
+    );
+    expect(state(host).header).toBe('false');
+
+    host
+      .querySelector<HTMLElement>(
+        '.sui-grid__rows .sui-grid__row:not([hidden]) .sui-grid__select',
+      )
+      ?.click();
+    expect(state(host).header).toBe('indeterminate');
+    expect(state(host).selected).toBe(1);
+    expect(state(host).checked).toBe(1);
+
+    host
+      .querySelector<HTMLElement>('.sui-grid__header .sui-grid__select')
+      ?.click();
+    const all = state(host);
+    expect(all.header).toBe('true');
+    expect(all.selected).toBe(all.rows);
+    // Checkbox baris dan aria-selected tidak boleh berbeda.
+    expect(all.checked).toBe(all.selected);
+
+    grid.destroy();
+    host.remove();
+  });
+
+  it('seleksi mengikuti key saat halaman berganti', () => {
+    const host = createHost();
+    const pageSize = 2;
+    const all = manyRows.slice(0, 4);
+    let pageIndex = 0;
+    const options = (extra: Partial<VanillaDataGridOptions> = {}) =>
+      baseOptions({
+        rows: all.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
+        pageIndex,
+        pageSize,
+        totalCount: all.length,
+        selectionMode: 'multiple',
+        ...extra,
+      });
+    // Paging bersifat controlled: konsumen memotong baris sendiri.
+    const grid = createDataGrid(
+      host,
+      options({
+        onPageChange: ({ pageIndex: next }) => {
+          pageIndex = next;
+          grid.update(options());
+        },
+      }),
+    );
+
+    const selectedOnPage = (): string[] =>
+      [
+        ...host.querySelectorAll<HTMLElement>(
+          '.sui-grid__row[aria-selected="true"]',
+        ),
+      ]
+        .filter((row) => !row.hidden)
+        .map((row) => row.getAttribute('data-row-key') ?? '');
+
+    host
+      .querySelector<HTMLElement>(
+        '.sui-grid__rows .sui-grid__row:not([hidden]) .sui-grid__select',
+      )
+      ?.click();
+    expect(selectedOnPage()).toEqual(['1']);
+
+    const next = (): void => {
+      [...host.querySelectorAll<HTMLElement>('.sui-grid__pager-button')]
+        .find((button) => button.textContent?.includes('›'))
+        ?.click();
+    };
+    next();
+    expect(pageIndex).toBe(1);
+    // Baris halaman 2 tidak ikut terpilih walau posisinya sama.
+    expect(selectedOnPage()).toEqual([]);
+
+    grid.destroy();
+    host.remove();
+  });
+});

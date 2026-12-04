@@ -306,6 +306,38 @@ export function createHeaderRow<T extends object>(
   return row;
 }
 
+/** Lebar band = jumlah lebar daun yang terlihat (pakai lebar terkini bila ada). */
+function bandWidth<T extends object>(
+  band: ColumnState<T>,
+  widths: ReadonlyMap<string, number>,
+): number {
+  return getVisibleColumns(band.children ?? []).reduce((sum, leaf) => {
+    const fallback = typeof leaf.width === 'number' ? leaf.width : 0;
+    return sum + (widths.get(leaf.id) ?? fallback);
+  }, 0);
+}
+
+/**
+ * Sinkronkan lebar sel band saat kolom daun di-resize (DG-069). Tanpa ini sel
+ * band memakai lebar awal sampai header dirender ulang.
+ */
+export function syncBandWidths<T extends object>(
+  headerElement: HTMLElement,
+  columns: readonly ColumnState<T>[],
+  widths: ReadonlyMap<string, number>,
+): void {
+  const row = headerElement.querySelector('.sui-grid__row--band');
+  if (!row) return;
+  const cells = [...row.children];
+  const bands = columns.filter((column) => column.visible);
+  bands.forEach((band, index) => {
+    const cell = cells[index];
+    if (cell instanceof HTMLElement) {
+      cell.style.flexBasis = `${bandWidth(band, widths)}px`;
+    }
+  });
+}
+
 /** Baris header band (DG-069) untuk satu level band teratas. */
 export function createBandRow<T extends object>(
   columns: readonly ColumnState<T>[],
@@ -322,10 +354,7 @@ export function createBandRow<T extends object>(
   setAttributes(row, { role: 'row' });
   for (const band of top) {
     const leaves = getVisibleColumns(band.children ?? []);
-    const width = leaves.reduce(
-      (sum, leaf) => sum + (widths.get(leaf.id) ?? 0),
-      0,
-    );
+    const width = bandWidth(band, widths);
     const cell = createElement('div', {
       className: 'sui-grid__header-cell sui-grid__header-cell--band',
     });
