@@ -31,3 +31,12 @@ export type {
   PivotStore,
   PivotSummaryType,
 } from './api/types.js';
+
+export {
+  encodePivotPath,
+  MAX_PIVOT_PATH_DEPTH,
+  MAX_PIVOT_PATH_SEGMENT_LENGTH,
+  PivotPathError,
+  pivotCellKey,
+  validatePivotPath,
+} from './security/path.js';

@@ -28,13 +28,15 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b --pretty false",
-    "clean": "node ../../tools/clean.mjs ."
+    "clean": "node ../../tools/clean.mjs .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@simpleuijs/core": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "repository": {
     "type": "git",
