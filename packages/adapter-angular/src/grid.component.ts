@@ -114,6 +114,7 @@ class AngularGridController {
   #inputs: GridInputs;
   readonly #emit: GridEmit;
   #columns: readonly ColumnState<RowRecord>[];
+  #hidden: readonly string[] = [];
   #rows: readonly RowRecord[];
   #keyOf: (row: RowRecord) => Key;
   #state = createGridStateStore();
@@ -132,10 +133,12 @@ class AngularGridController {
   }
 
   #rendererColumns(): readonly ColumnState<RowRecord>[] {
+    const hidden = new Set(this.#hidden);
+    const columns = this.#columns.filter((column) => !hidden.has(column.id));
     const selection = this.#view?.selectionColumn;
     return selection
-      ? [selection as ColumnState<RowRecord>, ...this.#columns]
-      : this.#columns;
+      ? [selection as ColumnState<RowRecord>, ...columns]
+      : columns;
   }
 
   #mount(): void {
@@ -174,6 +177,15 @@ class AngularGridController {
               this.#inputs.onSearchChange?.(query),
           }
         : {}),
+      onVisibilityChange: (hidden) => {
+        // Header dirender ulang oleh view; baris harus ikut disaring.
+        this.#hidden = hidden;
+        this.#renderer?.setColumns(this.#rendererColumns());
+        const fromView = this.#inputs.viewOptions?.['onVisibilityChange'];
+        if (typeof fromView === 'function') {
+          (fromView as (h: readonly string[]) => void)(hidden);
+        }
+      },
       onSelectionChange: (keys) => {
         this.#emit.selection(keys);
         if (inputs.selectedKeys) {

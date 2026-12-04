@@ -281,3 +281,47 @@ describe('React adapter — props renderer lanjutan', () => {
     await harness.unmount();
   });
 });
+
+describe('React adapter — column chooser menyaring baris (regresi)', () => {
+  it('kolom tersembunyi hilang dari header dan sel baris', async () => {
+    const ui = render({
+      columns: COLUMNS,
+      rows: [{ id: 1, name: 'Ani', total: 10 }],
+      viewOptions: { columnChooser: true },
+    });
+    await ui.mount();
+
+    const ids = (selector: string): (string | null)[] =>
+      [...ui.container.querySelectorAll<HTMLElement>(selector)].map((element) =>
+        element.getAttribute('data-column-id'),
+      );
+    const firstRowCells = (): (string | null)[] => {
+      const row = ui.container.querySelector('.sui-grid__rows [role="row"]');
+      return [
+        ...(row?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []),
+      ].map((cell) => cell.getAttribute('data-column-id'));
+    };
+
+    expect(firstRowCells()).toEqual(
+      ids('.sui-grid__row--header .sui-grid__header-cell'),
+    );
+
+    ui.container
+      .querySelector<HTMLElement>('.sui-grid__chooser-button')
+      ?.click();
+    document
+      .querySelector<HTMLElement>(
+        '.sui-grid__chooser-panel .sui-grid__chooser-option input',
+      )
+      ?.click();
+    // Perubahan visibilitas diterapkan sinkron oleh adapter (bukan lewat props).
+    await act(async () => {});
+
+    expect(ids('.sui-grid__row--header .sui-grid__header-cell')).toEqual([
+      'total',
+    ]);
+    expect(firstRowCells()).toEqual(['total']);
+
+    await ui.unmount();
+  });
+});

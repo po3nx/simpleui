@@ -154,6 +154,7 @@ class VueGridController {
   readonly #emit: EmitFn;
   #props: VueDataGridProps;
   #columns: readonly ColumnState<RowRecord>[];
+  #hidden: readonly string[] = [];
   #rows: readonly RowRecord[];
   #keyOf: (row: RowRecord) => Key;
   #state = createGridStateStore();
@@ -178,10 +179,12 @@ class VueGridController {
   }
 
   #rendererColumns(): readonly ColumnState<RowRecord>[] {
+    const hidden = new Set(this.#hidden);
+    const columns = this.#columns.filter((column) => !hidden.has(column.id));
     const selection = this.#view?.selectionColumn;
     return selection
-      ? [selection as ColumnState<RowRecord>, ...this.#columns]
-      : this.#columns;
+      ? [selection as ColumnState<RowRecord>, ...columns]
+      : columns;
   }
 
   #mount(): void {
@@ -223,6 +226,15 @@ class VueGridController {
               this.#props.onSearchChange?.(query),
           }
         : {}),
+      onVisibilityChange: (hidden) => {
+        // Header dirender ulang oleh view; baris harus ikut disaring.
+        this.#hidden = hidden;
+        this.#renderer?.setColumns(this.#rendererColumns());
+        const fromView = this.#props.viewOptions?.['onVisibilityChange'];
+        if (typeof fromView === 'function') {
+          (fromView as (h: readonly string[]) => void)(hidden);
+        }
+      },
       onSelectionChange: (keys) => {
         this.#emit('update:selectedKeys', keys);
         this.#emit('selectionChange', keys);

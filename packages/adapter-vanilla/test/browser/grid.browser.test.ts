@@ -519,3 +519,45 @@ describe('vanilla DataGrid — seleksi sinkron header dan baris (regresi)', () =
     host.remove();
   });
 });
+
+describe('vanilla DataGrid — column chooser menyaring baris (regresi)', () => {
+  it('kolom tersembunyi hilang dari header dan sel baris', () => {
+    const host = createHost();
+    const grid = createDataGrid(
+      host,
+      baseOptions({ viewOptions: { columnChooser: true } }),
+    );
+
+    const ids = (selector: string): (string | null)[] =>
+      [...host.querySelectorAll<HTMLElement>(selector)].map((element) =>
+        element.getAttribute('data-column-id'),
+      );
+    const headerIds = (): (string | null)[] =>
+      ids('.sui-grid__row--header .sui-grid__header-cell');
+    const cellIds = (): (string | null)[] => {
+      const row = host.querySelector('.sui-grid__rows [role="row"]');
+      return [
+        ...(row?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []),
+      ].map((cell) => cell.getAttribute('data-column-id'));
+    };
+
+    expect(cellIds()).toEqual(headerIds());
+
+    host.querySelector<HTMLElement>('.sui-grid__chooser-button')?.click();
+    const option = host.ownerDocument.querySelector<HTMLElement>(
+      '.sui-grid__chooser-panel .sui-grid__chooser-option input',
+    );
+    option?.click();
+
+    // Sebelum perbaikan header menyusut tetapi sel baris tetap memuat kolom
+    // yang disembunyikan.
+    expect(headerIds()).toEqual(['total']);
+    expect(cellIds()).toEqual(['total']);
+    expect(
+      host.querySelector('[role="grid"]')?.getAttribute('aria-colcount'),
+    ).toBe('1');
+
+    grid.destroy();
+    host.remove();
+  });
+});
