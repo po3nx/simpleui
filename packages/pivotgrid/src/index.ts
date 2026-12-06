@@ -2,7 +2,8 @@
  * @simpleuijs/pivotgrid — kontrak publik PivotGrid.
  *
  * PV-002: tipe fields, data source, remote store, options, events, dan API.
- * Implementasi cube/renderer dimulai pada PV-004+.
+ * PV-004: field model + sort/filter member. PV-005: cube builder sparse.
+ * Renderer menyusul pada PV-010.
  */
 export const PIVOTGRID_VERSION = '1.0.0';
 
@@ -50,6 +51,14 @@ export {
   type PivotFieldIssue,
   type PivotFieldModel,
 } from './model/fields.js';
+export {
+  buildPivotCube,
+  DEFAULT_MAX_PIVOT_CELLS,
+  PivotCubeError,
+  type BuildPivotCubeOptions,
+  type PivotCube,
+  type PivotCubeCell,
+} from './data/cube.js';
 export {
   filterPivotMembers,
   inferPivotDataType,
