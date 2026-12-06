@@ -31,6 +31,26 @@ import type { PivotCube } from '../data/cube.js';
  * - Blank member (`key === ''`) adalah member biasa dan node tersendiri.
  * - Poros tanpa field hanya menghasilkan grand total (bila diaktifkan); bila
  *   grand total disembunyikan, poros itu kosong.
+ *
+ * Ekspansi (PV-008 bagian 2):
+ * - `expandedRows`/`expandedColumns` adalah daftar path grup yang dibuka,
+ *   selaras dengan `PivotState.expandedRows`/`expandedColumns`.
+ * - Opsi TIDAK diberikan berarti semua grup terbuka; perilakunya identik
+ *   dengan bagian 1. Ini jaminan kompatibilitas, bukan sekadar default.
+ * - Opsi diberikan berarti hanya grup yang path-nya ada di daftar yang
+ *   terbuka. Grup lain tampil sebagai satu node tanpa child (seperti leaf),
+ *   sehingga seluruh subtree-nya — termasuk grandchild — tidak muncul di
+ *   `rows`/`columns` meskipun path turunannya tercantum di daftar.
+ * - Subtotal hanya dipancarkan untuk grup terbuka yang child-nya tampil.
+ *   Grup kolaps sudah diwakili node-nya sendiri, jadi tidak memancarkan
+ *   subtotal; subtotal tidak pernah berganda saat sebagian child kolaps.
+ * - `rowTree`/`columnTree` tetap memuat struktur penuh; opsi ekspansi hanya
+ *   mengatur entri visible. Path yang tidak dikenal diabaikan tanpa error.
+ * - Header dihitung ulang dari entri visible: `levelCount` menjadi kedalaman
+ *   maksimum yang tampil, span menyesuaikan jumlah entri yang tampil, dan
+ *   posisi yang tertutup span bernilai `null`. Pengecualian kompatibilitas:
+ *   poros tanpa member sama sekali (mis. cube kosong) tetap memakai jumlah
+ *   field agar header grand total sama seperti bagian 1.
  */
 
 export type PivotLayoutAxis = 'row' | 'column';
@@ -55,6 +75,13 @@ export interface PivotLayoutOptions {
   readonly grandTotalsPosition?: PivotLayoutGrandTotalsPosition;
   /** Default `true`. */
   readonly showSubtotals?: boolean;
+  /**
+   * Path grup baris yang dibuka. Bila tidak diberikan, semua grup terbuka
+   * (perilaku bagian 1). Bila diberikan, grup di luar daftar tampil kolaps.
+   */
+  readonly expandedRows?: readonly (readonly string[])[];
+  /** Path grup kolom yang dibuka; semantiknya sama dengan `expandedRows`. */
+  readonly expandedColumns?: readonly (readonly string[])[];
 }
 
 /**
@@ -104,7 +131,8 @@ export interface PivotHeaderCell {
  * `rowHeaders`, level adalah kolom header dan indeks adalah posisi di `rows`;
  * arah span-nya bertukar: grup menutupi baris (`rowSpan`) dan sel tanpa segmen
  * level berikutnya menutupi kolom header (`colSpan`). Sel `null` berarti posisi
- * itu ditutupi span sel lain. `levelCount` sama dengan jumlah field poros.
+ * itu ditutupi span sel lain. `levelCount` sama dengan kedalaman maksimum yang
+ * tampil (biasanya jumlah field poros; lebih kecil saat grup kolaps).
  */
 export interface PivotHeaderGrid {
   readonly levelCount: number;
@@ -118,9 +146,9 @@ export interface PivotLayout {
   readonly rowTree: readonly PivotLayoutNode[];
   /** Tree member kolom; tidak memuat grand total. */
   readonly columnTree: readonly PivotLayoutNode[];
-  /** Baris visible: leaf, subtotal, dan grand total sesuai opsi. */
+  /** Baris visible: leaf, grup kolaps, subtotal, dan grand total. */
   readonly rows: readonly PivotLayoutNode[];
-  /** Kolom visible: leaf, subtotal, dan grand total sesuai opsi. */
+  /** Kolom visible: leaf, grup kolaps, subtotal, dan grand total. */
   readonly columns: readonly PivotLayoutNode[];
   readonly rowHeaders: PivotHeaderGrid;
   readonly columnHeaders: PivotHeaderGrid;
@@ -152,6 +180,8 @@ export function buildPivotLayout<T>(
   );
   const rowFieldIds = cube.rowFields.map((field) => field.id);
   const columnFieldIds = cube.columnFields.map((field) => field.id);
+  const rowExpansion = createExpansion(options.expandedRows);
+  const columnExpansion = createExpansion(options.expandedColumns);
 
   const rowTree = buildAxisTree(cube, 'row', rowFieldIds, showSubtotals);
   const columnTree = buildAxisTree(
@@ -162,13 +192,13 @@ export function buildPivotLayout<T>(
   );
 
   const rows = withGrandTotal(
-    visibleEntries(rowTree),
+    visibleEntries(rowTree, rowExpansion),
     'row',
     showRowGrandTotal,
     grandTotalsPosition,
   );
   const columns = withGrandTotal(
-    visibleEntries(columnTree),
+    visibleEntries(columnTree, columnExpansion),
     'column',
     showColumnGrandTotal,
     grandTotalsPosition,
@@ -181,8 +211,13 @@ export function buildPivotLayout<T>(
     columnTree,
     rows,
     columns,
-    rowHeaders: buildHeaderGrid(rows, rowFieldIds, 'row'),
-    columnHeaders: buildHeaderGrid(columns, columnFieldIds, 'column'),
+    rowHeaders: buildHeaderGrid(rows, rowFieldIds, 'row', rowExpansion),
+    columnHeaders: buildHeaderGrid(
+      columns,
+      columnFieldIds,
+      'column',
+      columnExpansion,
+    ),
     showGrandTotals: { row: showRowGrandTotal, column: showColumnGrandTotal },
     grandTotalsPosition,
     showSubtotals,
@@ -210,8 +245,18 @@ interface HeaderState {
   readonly axis: PivotLayoutAxis;
   readonly fieldIds: readonly string[];
   readonly levelCount: number;
+  /** `true` saat opsi ekspansi diberikan; memakai aturan level eksplisit. */
+  readonly explicitExpansion: boolean;
   readonly cells: (PivotHeaderCell | null)[][];
   readonly covered: Set<number>[];
+}
+
+interface HeaderConfig {
+  readonly axis: PivotLayoutAxis;
+  readonly fieldIds: readonly string[];
+  readonly entryCount: number;
+  readonly levelCount: number;
+  readonly explicitExpansion: boolean;
 }
 
 interface HeaderSlot {
@@ -337,24 +382,83 @@ function addSubtotal(
   return { ...node, subtotal };
 }
 
+/**
+ * `undefined` berarti semua grup terbuka (opsi ekspansi tidak diberikan).
+ * Set kosong berarti semua grup kolaps.
+ */
+type Expansion = ReadonlySet<string> | undefined;
+
+function createExpansion(
+  paths: readonly (readonly string[])[] | undefined,
+): Expansion {
+  if (paths === undefined) return undefined;
+  const expanded = new Set<string>();
+  for (const path of paths) expanded.add(pathKey(path));
+  return expanded;
+}
+
+/** Kunci path yang tidak ambigu terhadap segmen yang memuat pemisah. */
+function pathKey(path: readonly string[]): string {
+  return JSON.stringify(path);
+}
+
+/**
+ * Kedalaman header yang tampil. Bila ekspansi eksplisit diberikan, level
+ * mengikuti entri terdalam yang benar-benar tampil; poros tanpa member tetap
+ * memakai jumlah field agar header grand total tidak berubah dari bagian 1.
+ */
+function headerLevelCount(
+  entries: readonly PivotLayoutNode[],
+  fieldIds: readonly string[],
+  expansion: Expansion,
+): number {
+  if (expansion === undefined) return fieldIds.length;
+  let maxDepth = 0;
+  for (const entry of entries) {
+    if (entry.kind === 'grand-total') continue;
+    if (entry.path.length > maxDepth) maxDepth = entry.path.length;
+  }
+  return maxDepth === 0 ? fieldIds.length : maxDepth;
+}
+
 function visibleEntries(
   tree: readonly PivotLayoutNode[],
+  expansion: Expansion,
 ): readonly PivotLayoutNode[] {
   const entries: PivotLayoutNode[] = [];
-  for (const node of tree) collectVisible(node, entries);
+  for (const node of tree) collectVisible(node, expansion, entries);
   return entries;
 }
 
 function collectVisible(
   node: PivotLayoutNode,
+  expansion: Expansion,
   output: PivotLayoutNode[],
 ): void {
   if (node.children.length === 0) {
     output.push(node);
     return;
   }
-  for (const child of node.children) collectVisible(child, output);
+  if (expansion !== undefined && !expansion.has(pathKey(node.path))) {
+    output.push(collapsedEntry(node));
+    return;
+  }
+  for (const child of node.children) collectVisible(child, expansion, output);
+  // Subtotal hanya untuk grup terbuka; grup kolaps sudah diwakili node-nya.
   if (node.subtotal !== undefined) output.push(node.subtotal);
+}
+
+/** Salinan grup kolaps tanpa child/subtotal, sehingga tampil seperti leaf. */
+function collapsedEntry(node: PivotLayoutNode): PivotLayoutNode {
+  return {
+    axis: node.axis,
+    kind: 'member',
+    fieldId: node.fieldId,
+    memberKey: node.memberKey,
+    path: node.path,
+    depth: node.depth,
+    children: [],
+  };
 }
 
 function withGrandTotal(
@@ -380,26 +484,29 @@ function buildHeaderGrid(
   entries: readonly PivotLayoutNode[],
   fieldIds: readonly string[],
   axis: PivotLayoutAxis,
+  expansion: Expansion,
 ): PivotHeaderGrid {
-  const state = createHeaderState(axis, fieldIds, entries.length);
+  const state = createHeaderState({
+    axis,
+    fieldIds,
+    entryCount: entries.length,
+    levelCount: headerLevelCount(entries, fieldIds, expansion),
+    explicitExpansion: expansion !== undefined,
+  });
   for (let level = 0; level < state.levelCount; level += 1) {
     fillHeaderLevel(state, entries, level);
   }
   return { levelCount: state.levelCount, cells: state.cells };
 }
 
-function createHeaderState(
-  axis: PivotLayoutAxis,
-  fieldIds: readonly string[],
-  entryCount: number,
-): HeaderState {
+function createHeaderState(config: HeaderConfig): HeaderState {
   const cells: (PivotHeaderCell | null)[][] = [];
   const covered: Set<number>[] = [];
-  for (let level = 0; level < fieldIds.length; level += 1) {
-    cells.push(new Array<PivotHeaderCell | null>(entryCount).fill(null));
+  for (let level = 0; level < config.levelCount; level += 1) {
+    cells.push(new Array<PivotHeaderCell | null>(config.entryCount).fill(null));
     covered.push(new Set<number>());
   }
-  return { axis, fieldIds, levelCount: fieldIds.length, cells, covered };
+  return { ...config, cells, covered };
 }
 
 function fillHeaderLevel(
@@ -411,14 +518,46 @@ function fillHeaderLevel(
   for (const [index, entry] of entries.entries()) {
     if (index < skipUntil) continue;
     if (isCovered(state, level, index)) continue;
-    if (entry.path.length < state.levelCount) {
-      placeOwnCell(state, entry, { index, level });
+    if (isGroupCell(state, entry, level)) {
+      const span = groupEnd(entries, index, level) - index;
+      placeGroupCell(state, entry, { index, level, span });
+      skipUntil = index + span;
       continue;
     }
-    const span = groupEnd(entries, index, level) - index;
-    placeGroupCell(state, entry, { index, level, span });
-    skipUntil = index + span;
+    placeOwnCell(state, entry, { index, level });
   }
+}
+
+/**
+ * Apakah entry memulai sel grup pada `level` atau memakai sel miliknya.
+ *
+ * Tanpa opsi ekspansi, aturan bagian 1 dipertahankan persis: entry sedalam
+ * `levelCount` (leaf penuh) menjadi sel grup, sedangkan entry yang lebih
+ * dangkal (subtotal/grand total/member terfilter) memakai sel sendiri.
+ *
+ * Dengan opsi ekspansi, `levelCount` bisa lebih pendek dari jumlah field dan
+ * grup kolaps bisa berhenti di tengah, jadi keputusan memakai level pemilik
+ * entry: member berhenti di `depth - 1`, subtotal/grand total di `depth`.
+ */
+function isGroupCell(
+  state: HeaderState,
+  entry: PivotLayoutNode,
+  level: number,
+): boolean {
+  if (!state.explicitExpansion) {
+    return entry.path.length >= state.levelCount;
+  }
+  return headerOwnLevel(entry) > level;
+}
+
+/**
+ * Level header tempat sel milik entry dimulai: member memakai level segmen
+ * terakhirnya (`depth - 1`), subtotal/grand total tepat di bawah grup yang
+ * diringkas (`depth`). `placeOwnCell` lalu menutupi sisa level header sehingga
+ * grup kolaps di tengah tidak meninggalkan lubang pada level di bawahnya.
+ */
+function headerOwnLevel(entry: PivotLayoutNode): number {
+  return entry.kind === 'member' ? entry.depth - 1 : entry.depth;
 }
 
 /** `level` selalu < `levelCount` karena state dibuat dengan panjang itu. */
