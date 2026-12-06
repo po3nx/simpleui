@@ -306,3 +306,158 @@ describe('buildPivotCube — keamanan dan batas', () => {
     expect(cube.rowMembers.get('region')).toEqual([]);
   });
 });
+
+interface Metric {
+  label?: unknown;
+  amount?: number;
+}
+
+const METRIC_FIELDS: readonly PivotField<Metric>[] = [
+  { id: 'label', dataField: 'label', caption: 'Label', area: 'row' },
+  { id: 'sum', dataField: 'amount', caption: 'Sum', area: 'data' },
+];
+
+function labelFields(
+  patch: Partial<PivotField<Metric>>,
+): readonly PivotField<Metric>[] {
+  return METRIC_FIELDS.map((field) =>
+    field.id === 'label' ? { ...field, ...patch } : field,
+  );
+}
+
+describe('buildPivotCube — sort/filter member (PV-007)', () => {
+  it('sortOrder asc/desc mengurutkan member baris dari data tidak terurut', () => {
+    const rows: readonly Metric[] = [
+      { label: 'B', amount: 1 },
+      { label: 'C', amount: 2 },
+      { amount: 3 },
+      { label: 'A', amount: 4 },
+    ];
+
+    const asc = buildPivotCube(rows, labelFields({ sortOrder: 'asc' }));
+    expect(asc.rowMembers.get('label')).toEqual(['A', 'B', 'C', '']);
+
+    const desc = buildPivotCube(rows, labelFields({ sortOrder: 'desc' }));
+    expect(desc.rowMembers.get('label')).toEqual(['C', 'B', 'A', '']);
+  });
+
+  it('filterValues angka menyaring member yang key-nya string angka', () => {
+    const rows: readonly Metric[] = [
+      { label: 100, amount: 1 },
+      { label: 3, amount: 2 },
+      { label: 20, amount: 3 },
+    ];
+
+    const cube = buildPivotCube(rows, labelFields({ filterValues: [100, 20] }));
+
+    // Nilai mentah angka 100/20; key cube-nya string "100"/"20".
+    expect(cube.rowMembers.get('label')).toEqual(['100', '20']);
+  });
+
+  it('filterValues Date dan boolean memakai nilai mentah, bukan string key', () => {
+    const day = new Date('2024-01-02T00:00:00Z');
+    const other = new Date('2025-03-04T00:00:00Z');
+    const dates = buildPivotCube(
+      [
+        { label: day, amount: 1 },
+        { label: other, amount: 2 },
+      ],
+      labelFields({ filterValues: [day] }),
+    );
+    expect(dates.rowMembers.get('label')).toEqual(['2024-01-02T00:00:00.000Z']);
+
+    const booleans = buildPivotCube(
+      [
+        { label: true, amount: 1 },
+        { label: false, amount: 2 },
+      ],
+      labelFields({ filterValues: [true] }),
+    );
+    expect(booleans.rowMembers.get('label')).toEqual(['true']);
+  });
+
+  it('filter hanya menyaring daftar member, tidak menghapus sel', () => {
+    const rows: readonly Metric[] = [
+      { label: 100, amount: 1 },
+      { label: 3, amount: 2 },
+      { label: 20, amount: 3 },
+    ];
+    const unfiltered = buildPivotCube(rows, labelFields({}));
+    const filtered = buildPivotCube(
+      rows,
+      labelFields({ filterValues: [100, 20] }),
+    );
+
+    // Sel member tersaring tetap ada dan nilainya tidak berubah.
+    expect(filtered.rowMembers.get('label')).toEqual(['100', '20']);
+    expect(filtered.cells.size).toBe(unfiltered.cells.size);
+    expect(filtered.getCell(['3'], [])?.values['sum']).toBe(2);
+    expect(filtered.getCell(['100'], [])?.values['sum']).toBe(1);
+    expect(filtered.grandTotal.count).toBe(3);
+    expect(filtered.grandTotal.values['sum']).toBe(6);
+  });
+
+  it('tanpa sortOrder/filterValues mempertahankan urutan kemunculan pertama', () => {
+    const rows: readonly Metric[] = [
+      { label: 'C', amount: 1 },
+      { label: 'A', amount: 2 },
+      { label: 'B', amount: 3 },
+      { label: 'A', amount: 4 },
+    ];
+
+    const cube = buildPivotCube(rows, METRIC_FIELDS);
+
+    expect(cube.rowMembers.get('label')).toEqual(['C', 'A', 'B']);
+    expect(cube.cells.size).toBe(4);
+    expect(cube.grandTotal.count).toBe(4);
+  });
+
+  it('mendedupe null, undefined, dan string kosong menjadi satu member blank', () => {
+    const rows: readonly Metric[] = [
+      { label: null, amount: 1 },
+      { label: undefined, amount: 2 },
+      { label: '', amount: 3 },
+      { label: 'A', amount: 4 },
+    ];
+
+    const cube = buildPivotCube(rows, METRIC_FIELDS);
+    expect(cube.rowMembers.get('label')).toEqual(['', 'A']);
+    expect(cube.getCell([''], [])?.values['sum']).toBe(6);
+    expect(cube.getCell([''], [])?.count).toBe(3);
+
+    const sorted = buildPivotCube(rows, labelFields({ sortOrder: 'asc' }));
+    expect(sorted.rowMembers.get('label')).toEqual(['A', '']);
+  });
+
+  it('columnMembers juga menerapkan sort dan filter', () => {
+    interface Cell {
+      region: string;
+      year: number;
+      amount: number;
+    }
+    const rows: readonly Cell[] = [
+      { region: 'A', year: 2024, amount: 1 },
+      { region: 'A', year: 2025, amount: 2 },
+      { region: 'B', year: 2023, amount: 3 },
+    ];
+    const fields: readonly PivotField<Cell>[] = [
+      { id: 'region', dataField: 'region', caption: 'Region', area: 'row' },
+      {
+        id: 'year',
+        dataField: 'year',
+        caption: 'Tahun',
+        area: 'column',
+        sortOrder: 'desc',
+        filterValues: [2025, 2023],
+      },
+      { id: 'sum', dataField: 'amount', caption: 'Sum', area: 'data' },
+    ];
+
+    const cube = buildPivotCube(rows, fields);
+
+    expect(cube.rowMembers.get('region')).toEqual(['A', 'B']);
+    expect(cube.columnMembers.get('year')).toEqual(['2025', '2023']);
+    // Filter member kolom tidak menghapus sel yang sudah dibangun.
+    expect(cube.getCell(['A'], ['2024'])?.values['sum']).toBe(1);
+  });
+});
