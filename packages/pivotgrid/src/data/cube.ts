@@ -1,16 +1,19 @@
 import { isDevMode } from '@simpleuijs/core';
 
-import type {
-  PivotErrorCode,
-  PivotField,
-  PivotSummaryType,
-} from '../api/types.js';
+import type { PivotErrorCode, PivotField } from '../api/types.js';
 import {
   createPivotFieldModel,
   type PivotFieldModel,
 } from '../model/fields.js';
 import { isPivotBlank } from '../model/members.js';
 import { encodePivotPath, pivotCellKey } from '../security/path.js';
+import {
+  accumulateMeasure,
+  createMeasureAccumulator,
+  finalizeMeasure,
+  summaryTypeOf,
+  type MeasureAccumulator,
+} from './aggregation.js';
 
 /**
  * Cube builder sparse PivotGrid (PV-005).
@@ -69,15 +72,6 @@ export class PivotCubeError extends Error {
   }
 }
 
-interface MeasureAccumulator {
-  sum: number;
-  count: number;
-  min: number;
-  max: number;
-  /** Nilai mentah untuk `summaryType: 'custom'`; hanya diisi bila perlu. */
-  values: unknown[] | null;
-}
-
 interface MutableCell {
   readonly rowPath: readonly string[];
   readonly columnPath: readonly string[];
@@ -94,81 +88,9 @@ function memberKey(value: unknown): string {
   return String(value);
 }
 
-function numericValue(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
 function readField<T extends object>(row: T, field: PivotField<T>): unknown {
   const dataField = field.dataField ?? field.id;
   return (row as Record<string, unknown>)[dataField];
-}
-
-function summaryTypeOf(field: PivotField<unknown>): PivotSummaryType {
-  return field.summaryType ?? 'sum';
-}
-
-function createAccumulator(collectValues: boolean): MeasureAccumulator {
-  return {
-    sum: 0,
-    count: 0,
-    min: Number.POSITIVE_INFINITY,
-    max: Number.NEGATIVE_INFINITY,
-    values: collectValues ? [] : null,
-  };
-}
-
-function accumulate(
-  accumulator: MeasureAccumulator,
-  raw: unknown,
-  numeric: number | null,
-): void {
-  if (numeric === null) return;
-  accumulator.sum += numeric;
-  accumulator.count += 1;
-  if (numeric < accumulator.min) accumulator.min = numeric;
-  if (numeric > accumulator.max) accumulator.max = numeric;
-  accumulator.values?.push(raw);
-}
-
-type Finalizer = (accumulator: MeasureAccumulator) => number | null;
-
-const FINALIZERS: Readonly<
-  Record<'count' | 'sum' | 'avg' | 'min' | 'max', Finalizer>
-> = {
-  count: (accumulator) => accumulator.count,
-  sum: (accumulator) => (accumulator.count === 0 ? null : accumulator.sum),
-  avg: (accumulator) =>
-    accumulator.count === 0 ? null : accumulator.sum / accumulator.count,
-  min: (accumulator) => (accumulator.count === 0 ? null : accumulator.min),
-  max: (accumulator) => (accumulator.count === 0 ? null : accumulator.max),
-};
-
-/**
- * Isolasi error penuh: kegagalan fungsi pengguna tidak boleh menjatuhkan build
- * cube (pelaporan detail ada di PV-018).
- */
-function finalizeCustom(
-  field: PivotField<unknown>,
-  accumulator: MeasureAccumulator,
-): number | null {
-  if (!field.calculateSummary) return null;
-  try {
-    const result = field.calculateSummary(accumulator.values ?? []);
-    return typeof result === 'number' && Number.isFinite(result)
-      ? result
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function finalizeValue(
-  field: PivotField<unknown>,
-  accumulator: MeasureAccumulator,
-): number | null {
-  const type = summaryTypeOf(field);
-  if (type === 'custom') return finalizeCustom(field, accumulator);
-  return FINALIZERS[type](accumulator);
 }
 
 function isFieldModel<T>(
@@ -289,14 +211,13 @@ class CubeBuilder<T extends object> {
       const accumulator = cell.measures.get(measure.id);
       if (!accumulator) continue;
       const raw = readField(row, measure);
-      const numeric = numericValue(raw);
-      this.#warnNonFinite(measure.id, raw, numeric);
-      accumulate(accumulator, raw, numeric);
+      const accepted = accumulateMeasure(accumulator, raw);
+      this.#warnNonFinite(measure.id, raw, accepted);
     }
   }
 
-  #warnNonFinite(fieldId: string, raw: unknown, numeric: number | null): void {
-    if (!this.#devMode || numeric !== null) return;
+  #warnNonFinite(fieldId: string, raw: unknown, accepted: boolean): void {
+    if (!this.#devMode || accepted) return;
     if (raw === null || raw === undefined) return;
     if (this.#warned.has(fieldId)) return;
     this.#warned.add(fieldId);
@@ -319,7 +240,9 @@ class CubeBuilder<T extends object> {
     for (const measure of this.#model.measures) {
       measures.set(
         measure.id,
-        createAccumulator(this.#customMeasures.has(measure.id)),
+        createMeasureAccumulator({
+          collectValues: this.#customMeasures.has(measure.id),
+        }),
       );
     }
     const cell: MutableCell = { rowPath, columnPath, count: 0, measures };
@@ -332,7 +255,7 @@ class CubeBuilder<T extends object> {
     for (const measure of this.#model.measures) {
       const accumulator = cell.measures.get(measure.id);
       values[measure.id] = accumulator
-        ? finalizeValue(measure as PivotField<unknown>, accumulator)
+        ? finalizeMeasure(measure as PivotField<unknown>, accumulator)
         : null;
     }
     return values;
