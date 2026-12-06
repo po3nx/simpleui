@@ -92,14 +92,15 @@ export function createHeader<T extends object>(
   options: GridViewOptions<T>,
   dom: Skeleton,
   filterRow: FilterRow | undefined,
-  columns: readonly ColumnState<T>[],
+  getColumns: () => readonly ColumnState<T>[],
 ): HeaderController<T> {
   return createHeaderController<T>({
     element: dom.element,
     headerElement: dom.headerElement,
     viewportElement: dom.viewportElement,
     rtl: options.rtl,
-    columns,
+    columns: getColumns(),
+    getColumns,
     sortBy: options.sortBy,
     filteredColumns: options.filteredColumns,
     onSortChange: options.onSortChange,

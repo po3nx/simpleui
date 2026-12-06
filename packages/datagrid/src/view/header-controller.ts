@@ -50,6 +50,12 @@ export interface HeaderControllerOptions<T extends object> {
   readonly viewportElement: HTMLElement;
   readonly rtl?: boolean | undefined;
   readonly columns: readonly ColumnState<T>[];
+  /**
+   * Provider kolom terkini dari view. Dipakai bila controller belum pernah
+   * menerima `render()`; daftar mentah `columns` tidak boleh menjadi fallback
+   * karena bisa memuat kolom tersembunyi dan melewatkan kolom seleksi.
+   */
+  readonly getColumns?: (() => readonly ColumnState<T>[]) | undefined;
   readonly sortBy?: readonly SortDescriptor[] | undefined;
   readonly filteredColumns?: readonly string[] | undefined;
   readonly onSortChange?:
@@ -253,13 +259,14 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
   }
 
   #applySort(columnId: string, multi: boolean, clear: boolean): void {
+    const columns = this.#currentColumns();
     const next = clear
       ? []
-      : toggleSort(this.#options.columns, this.#sortBy, columnId, { multi });
+      : toggleSort(columns, this.#sortBy, columnId, { multi });
     this.#sortBy = next;
-    this.render(this.#currentColumns());
+    this.render(columns);
     this.#options.onSortChange?.(next);
-    this.#announce(sortLabel(next, this.#options.columns));
+    this.#announce(sortLabel(next, columns));
   }
 
   #effectiveColumns(
@@ -272,10 +279,11 @@ class HeaderControllerImpl<T extends object> implements HeaderController<T> {
     });
   }
 
-  /** Daftar kolom terkini: render internal tidak boleh mengembalikan kolom
-   * tersembunyi yang sudah disaring view. */
+  /** Daftar kolom terkini: snapshot render, atau provider view bila belum
+   * pernah render. Daftar `options.columns` sengaja tidak dipakai sebagai
+   * fallback karena tidak mengikuti hidden/seleksi. */
   #currentColumns(): readonly ColumnState<T>[] {
-    return this.#renderedColumns ?? this.#options.columns;
+    return this.#renderedColumns ?? this.#options.getColumns?.() ?? [];
   }
 
   render(columns: readonly ColumnState<T>[]): void {

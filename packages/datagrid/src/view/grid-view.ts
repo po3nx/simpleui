@@ -3,6 +3,7 @@ import type { Key, SortDescriptor } from '@simpleuijs/core';
 import type { SummaryItem } from '../api/types.js';
 
 import type { ColumnState } from '../model/columns.js';
+import { deriveColumnView, visibleColumns } from '../model/column-view.js';
 import type { HeaderController } from './header-controller.js';
 import type { FilterExpression } from '@simpleuijs/core';
 import type { FilterRow } from './filter-row.js';
@@ -200,16 +201,10 @@ interface Interactive<T extends object> {
   readonly header: HeaderController<T>;
   readonly selection: SelectionState<T> | undefined;
   readonly isSelectedKey: (key: Key) => boolean;
-  readonly withSelection: (
-    columns: readonly ColumnState<T>[],
-  ) => readonly ColumnState<T>[];
   readonly columnChooser: ColumnChooser | undefined;
   readonly contextMenu: ContextMenu | undefined;
   readonly setHidden: (columnIds: readonly string[]) => void;
   readonly summaryFooter: SummaryFooter<never> | undefined;
-  readonly filterVisible: (
-    columns: readonly ColumnState<T>[],
-  ) => readonly ColumnState<T>[];
   /** Kolom terkini setelah seleksi + filter hidden (dipakai scroll header). */
   readonly getColumns: () => readonly ColumnState<T>[];
   readonly setColumns: (columns: readonly ColumnState<T>[]) => void;
@@ -316,8 +311,6 @@ interface ColumnView<T extends object> {
   allColumns(): readonly ColumnState<T>[];
   /** Kolom untuk render header: seleksi + tanpa kolom tersembunyi. */
   getColumns(): readonly ColumnState<T>[];
-  withSelection(columns: readonly ColumnState<T>[]): readonly ColumnState<T>[];
-  filterVisible(columns: readonly ColumnState<T>[]): readonly ColumnState<T>[];
   setHidden(columnIds: readonly string[]): void;
   setColumns(columns: readonly ColumnState<T>[]): void;
   refresh(): void;
@@ -326,8 +319,7 @@ interface ColumnView<T extends object> {
 /**
  * Sumber kolom + header. Semua render ulang (seleksi, hidden, `setColumns`,
  * scroll horizontal) memakai `getColumns()` yang sama dengan render awal;
- * `options.columns` mentah tidak boleh dipakai langsung karena akan
- * menghilangkan kolom seleksi dan memunculkan kolom tersembunyi.
+ * derivasi kolomnya ada di `model/column-view.ts`.
  */
 function createColumnView<T extends object>(
   options: GridViewOptions<T>,
@@ -337,19 +329,14 @@ function createColumnView<T extends object>(
 ): ColumnView<T> {
   const hidden = new Set(options.hiddenColumns ?? []);
   let source: readonly ColumnState<T>[] = options.columns;
-  const filterVisible = (
-    columns: readonly ColumnState<T>[],
-  ): readonly ColumnState<T>[] =>
-    columns.filter((column) => !hidden.has(column.id));
-  const withSelection = (
-    columns: readonly ColumnState<T>[],
-  ): readonly ColumnState<T>[] => {
-    const visible = filterVisible(columns);
-    return selection ? [selection.column, ...visible] : visible;
-  };
-  const getColumns = (): readonly ColumnState<T>[] => withSelection(source);
+  const getColumns = (): readonly ColumnState<T>[] =>
+    deriveColumnView({
+      columns: source,
+      hidden,
+      selectionColumn: selection?.column,
+    });
   const filterRow = createFilter(options, getColumns());
-  const header = createHeader(options, dom, filterRow, getColumns());
+  const header = createHeader(options, dom, filterRow, getColumns);
   const refresh = (): void => header.render(getColumns());
   return {
     hidden,
@@ -357,8 +344,6 @@ function createColumnView<T extends object>(
     header,
     allColumns: () => source,
     getColumns,
-    withSelection,
-    filterVisible,
     refresh,
     setHidden: (columnIds) => {
       hidden.clear();
@@ -369,7 +354,7 @@ function createColumnView<T extends object>(
     setColumns: (columns) => {
       source = columns;
       refresh();
-      const visible = filterVisible(columns);
+      const visible = visibleColumns(columns, hidden);
       filterRow?.setColumns(visible as never);
       if (!options.searchFields) {
         searchPanel?.setFields(searchableFields(visible));
@@ -408,13 +393,11 @@ function createInteractive<T extends object>(
     header: columns.header,
     selection,
     isSelectedKey: (key) => selection?.isSelected(key) ?? false,
-    withSelection: columns.withSelection,
     getColumns: columns.getColumns,
     setColumns: columns.setColumns,
     columnChooser,
     contextMenu,
     setHidden: columns.setHidden,
-    filterVisible: columns.filterVisible,
     summaryFooter,
   };
 }
@@ -496,7 +479,6 @@ export function createGridView<T extends object>(
     pager,
     header,
     selection,
-    withSelection,
     getColumns,
     setColumns,
     columnChooser,
@@ -506,7 +488,7 @@ export function createGridView<T extends object>(
     isSelectedKey,
   } = createInteractive(options, dom);
   const gridLabel = applyGridAria(options, dom);
-  mountGrid(options, dom, header, withSelection(options.columns));
+  mountGrid(options, dom, header, getColumns());
 
   const status = createStatus(options, dom.host);
   // Header di-render ulang saat scroll horizontal untuk virtualisasi kolom;
