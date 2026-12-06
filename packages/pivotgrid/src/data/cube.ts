@@ -5,7 +5,12 @@ import {
   createPivotFieldModel,
   type PivotFieldModel,
 } from '../model/fields.js';
-import { isPivotBlank } from '../model/members.js';
+import {
+  filterPivotMembers,
+  inferPivotDataType,
+  isPivotBlank,
+  sortPivotMembers,
+} from '../model/members.js';
 import { encodePivotPath, pivotCellKey } from '../security/path.js';
 import {
   accumulateMeasure,
@@ -46,9 +51,15 @@ export interface PivotCube<T = unknown> {
   readonly rowFields: readonly PivotField<T>[];
   readonly columnFields: readonly PivotField<T>[];
   readonly measures: readonly PivotField<T>[];
-  /** Member unik per field baris, urut kemunculan pertama di data. */
+  /**
+   * Member unik per field baris. Default (tanpa `sortOrder`/`filterValues`)
+   * urut kemunculan pertama; sort/filter mengikuti konfigurasi field.
+   */
   readonly rowMembers: ReadonlyMap<string, readonly string[]>;
-  /** Member unik per field kolom, urut kemunculan pertama di data. */
+  /**
+   * Member unik per field kolom. Default (tanpa `sortOrder`/`filterValues`)
+   * urut kemunculan pertama; sort/filter mengikuti konfigurasi field.
+   */
   readonly columnMembers: ReadonlyMap<string, readonly string[]>;
   readonly grandTotal: PivotCubeCell;
   getCell(
@@ -107,34 +118,60 @@ function prefixes(path: readonly string[]): readonly (readonly string[])[] {
   return result;
 }
 
-/** Member unik per field, urut kemunculan pertama. */
+/**
+ * Member unik per field, urut kemunculan pertama.
+ *
+ * Setiap key menyimpan nilai mentah pertama yang menghasilkannya. Dedupe tetap
+ * per key, jadi `null`, `undefined`, dan `''` (semuanya key `''`) tetap satu
+ * member. Nilai mentah dipakai agar sorting/filtering PV-007 berjalan pada tipe
+ * asli data, bukan pada bentuk string key — mis. `filterValues: [2024]` cocok
+ * dengan angka `2024`, sedangkan key-nya `"2024"`.
+ */
 class MemberTracker {
-  readonly #members = new Map<string, string[]>();
-  readonly #seen = new Map<string, Set<string>>();
+  readonly #fields: readonly PivotField<unknown>[];
+  readonly #members = new Map<string, Map<string, unknown>>();
 
   constructor(fields: readonly PivotField<unknown>[]) {
+    this.#fields = fields;
     for (const field of fields) {
-      this.#members.set(field.id, []);
-      this.#seen.set(field.id, new Set());
+      this.#members.set(field.id, new Map());
     }
   }
 
-  collect(
-    fields: readonly PivotField<unknown>[],
-    path: readonly string[],
-  ): void {
-    fields.forEach((field, index) => this.#add(field.id, path[index] ?? ''));
+  collect(path: readonly string[], rawValues: readonly unknown[]): void {
+    this.#fields.forEach((field, index) =>
+      this.#add(field.id, path[index] ?? '', rawValues[index]),
+    );
   }
 
   snapshot(): ReadonlyMap<string, readonly string[]> {
-    return this.#members;
+    const snapshot = new Map<string, readonly string[]>();
+    for (const field of this.#fields) {
+      const members = this.#members.get(field.id);
+      if (!members) continue;
+      const rawValues = [...members.values()];
+      const filtered = filterPivotMembers(rawValues, field.filterValues);
+      // Sort hanya saat diminta: tanpa `sortOrder`, urutan kemunculan pertama
+      // wajib dipertahankan (perilaku default PV-005).
+      const ordered =
+        field.sortOrder === undefined
+          ? filtered
+          : sortPivotMembers(filtered, {
+              desc: field.sortOrder === 'desc',
+              dataType: field.dataType ?? inferPivotDataType(rawValues),
+            });
+      snapshot.set(
+        field.id,
+        ordered.map((value) => memberKey(value)),
+      );
+    }
+    return snapshot;
   }
 
-  #add(fieldId: string, key: string): void {
-    const seen = this.#seen.get(fieldId);
-    if (!seen || seen.has(key)) return;
-    seen.add(key);
-    this.#members.get(fieldId)?.push(key);
+  #add(fieldId: string, key: string, raw: unknown): void {
+    const members = this.#members.get(fieldId);
+    if (!members || members.has(key)) return;
+    members.set(key, raw);
   }
 }
 
@@ -175,20 +212,14 @@ class CubeBuilder<T extends object> {
   }
 
   #aggregate(row: T): void {
-    const rowPath = this.#model.rows.map((field) =>
-      memberKey(readField(row, field)),
+    const rowValues = this.#model.rows.map((field) => readField(row, field));
+    const columnValues = this.#model.columns.map((field) =>
+      readField(row, field),
     );
-    const columnPath = this.#model.columns.map((field) =>
-      memberKey(readField(row, field)),
-    );
-    this.#rowMembers.collect(
-      this.#model.rows as readonly PivotField<unknown>[],
-      rowPath,
-    );
-    this.#columnMembers.collect(
-      this.#model.columns as readonly PivotField<unknown>[],
-      columnPath,
-    );
+    const rowPath = rowValues.map((value) => memberKey(value));
+    const columnPath = columnValues.map((value) => memberKey(value));
+    this.#rowMembers.collect(rowPath, rowValues);
+    this.#columnMembers.collect(columnPath, columnValues);
 
     const rowKeys = prefixes(rowPath).map((path) => encodePivotPath(path));
     const columnKeys = prefixes(columnPath).map((path) =>
@@ -281,6 +312,10 @@ class CubeBuilder<T extends object> {
       values: Object.create(null) as Readonly<Record<string, number | null>>,
       count: 0,
     };
+    // `sortOrder`/`filterValues` selalu diterapkan pada daftar member tanpa
+    // melihat `allowSorting`/`allowFiltering`: flag itu mengatur interaksi
+    // pengguna di renderer (PV-010), bukan konfigurasi data cube. Filter hanya
+    // menyaring daftar member; sel, subtotal, dan grand total tidak berubah.
     return {
       cells: finalized,
       rowFields: this.#model.rows,
