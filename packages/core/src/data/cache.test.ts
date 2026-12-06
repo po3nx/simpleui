@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cacheKeyFor, CachedStore } from './cache.js';
-import type { Store } from './types.js';
+import { DataError } from './errors.js';
+import type { LoadResult, Store } from './types.js';
 
 interface Row {
   id: number;
@@ -175,4 +176,165 @@ describe('CachedStore', () => {
 
     expect(cached.size).toBe(0);
   });
+
+  describe('pembatalan', () => {
+    it('abort caller pertama tidak menolak caller lain yang berbagi permintaan', async () => {
+      const leader = new AbortController();
+      const follower = new AbortController();
+      const { store, calls, signals, resolve } = createControllableInner();
+      const cached = new CachedStore(store);
+
+      const first = cached.load({ take: 5, signal: leader.signal });
+      const second = cached.load({ take: 5, signal: follower.signal });
+      expect(calls.load).toBe(1);
+
+      leader.abort();
+      await expect(first).rejects.toMatchObject({ code: 'SUI-DATA-005' });
+      // Permintaan bersama tetap hidup untuk caller yang masih menunggu.
+      expect(signals[0]?.aborted).toBe(false);
+
+      resolve(0, { data: [{ id: 1, name: 'A' }], totalCount: 1 });
+      await expect(second).resolves.toMatchObject({ totalCount: 1 });
+      expect(calls.load).toBe(1);
+      expect(cached.size).toBe(1);
+
+      // Hasil tetap di-cache dan melayani caller berikutnya.
+      await expect(cached.load({ take: 5 })).resolves.toMatchObject({
+        totalCount: 1,
+      });
+      expect(calls.load).toBe(1);
+    });
+
+    it('abort caller pengikut hanya menolak promise miliknya sendiri', async () => {
+      const follower = new AbortController();
+      const { store, calls, signals, resolve } = createControllableInner();
+      const cached = new CachedStore(store);
+
+      const first = cached.load({ take: 5 });
+      const second = cached.load({ take: 5, signal: follower.signal });
+      expect(calls.load).toBe(1);
+
+      follower.abort();
+      await expect(second).rejects.toMatchObject({ code: 'SUI-DATA-005' });
+      expect(signals[0]?.aborted).toBe(false);
+
+      resolve(0, { data: [{ id: 1, name: 'A' }], totalCount: 1 });
+      await expect(first).resolves.toMatchObject({ totalCount: 1 });
+      expect(calls.load).toBe(1);
+      expect(cached.size).toBe(1);
+    });
+
+    it('membatalkan semua caller menghentikan permintaan bersama dan melepas kuncinya', async () => {
+      const firstCaller = new AbortController();
+      const secondCaller = new AbortController();
+      const calls = { load: 0 };
+      const signals: Array<AbortSignal | undefined> = [];
+      const resolvers: Array<(value: LoadResult<Row>) => void> = [];
+
+      const { store } = createInner({
+        load: (options) => {
+          calls.load += 1;
+          signals.push(options.signal);
+          const signal = options.signal;
+          return new Promise<LoadResult<Row>>((resolve, reject) => {
+            resolvers.push(resolve);
+            signal?.addEventListener('abort', () => reject(signal.reason), {
+              once: true,
+            });
+          });
+        },
+      });
+      const cached = new CachedStore(store);
+
+      const first = cached.load({ take: 5, signal: firstCaller.signal });
+      const second = cached.load({ take: 5, signal: secondCaller.signal });
+      expect(calls.load).toBe(1);
+
+      firstCaller.abort();
+      // Satu caller pergi: permintaan dalam masih dibutuhkan caller lain.
+      expect(signals[0]?.aborted).toBe(false);
+
+      secondCaller.abort();
+      await expect(first).rejects.toMatchObject({ code: 'SUI-DATA-005' });
+      await expect(second).rejects.toMatchObject({ code: 'SUI-DATA-005' });
+      expect(signals[0]?.aborted).toBe(true);
+
+      // Flush mikro-task agar jalur penolakan permintaan bersama selesai.
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(cached.size).toBe(0);
+
+      // Kunci sudah dilepas: permintaan berikutnya tidak ikut yang dibatalkan.
+      const third = cached.load({ take: 5 });
+      expect(calls.load).toBe(2);
+      expect(signals[1]?.aborted).toBe(false);
+      resolvers[1]?.({ data: [{ id: 2, name: 'B' }] });
+      await expect(third).resolves.toMatchObject({
+        data: [{ id: 2, name: 'B' }],
+      });
+    });
+
+    it('signal yang sudah dibatalkan tidak memulai permintaan', async () => {
+      const abandoned = new AbortController();
+      abandoned.abort();
+      const { store, calls } = createInner();
+      const cached = new CachedStore(store);
+
+      await expect(
+        cached.load({ take: 1, signal: abandoned.signal }),
+      ).rejects.toMatchObject({ code: 'SUI-DATA-005' });
+      expect(calls.load).toBe(0);
+      expect(cached.size).toBe(0);
+    });
+
+    it('signal yang sudah dibatalkan tidak dilayani dari cache', async () => {
+      const { store, calls } = createInner();
+      const cached = new CachedStore(store);
+      await cached.load({ take: 1 });
+
+      const abandoned = new AbortController();
+      abandoned.abort();
+
+      await expect(
+        cached.load({ take: 1, signal: abandoned.signal }),
+      ).rejects.toMatchObject({ code: 'SUI-DATA-005' });
+      expect(calls.load).toBe(1);
+      expect(cached.size).toBe(1);
+    });
+
+    it('meneruskan alasan DataError dari signal (mis. timeout)', async () => {
+      const { store } = createInner();
+      const cached = new CachedStore(store);
+      const timeout = new AbortController();
+      const reason = new DataError('SUI-DATA-004', 'Timeout setelah 30 ms.');
+      timeout.abort(reason);
+
+      await expect(cached.load({ signal: timeout.signal })).rejects.toBe(
+        reason,
+      );
+    });
+  });
 });
+
+/** Store dalam yang hasilnya ditahan sampai test memutuskan kapan selesai. */
+function createControllableInner() {
+  const calls = { load: 0 };
+  const signals: Array<AbortSignal | undefined> = [];
+  const resolvers: Array<(value: LoadResult<Row>) => void> = [];
+
+  const { store } = createInner({
+    load: (options) => {
+      calls.load += 1;
+      signals.push(options.signal);
+      return new Promise<LoadResult<Row>>((resolve) => {
+        resolvers.push(resolve);
+      });
+    },
+  });
+
+  const resolve = (index: number, value: LoadResult<Row>): void => {
+    resolvers[index]?.(value);
+  };
+
+  return { store, calls, signals, resolve };
+}
