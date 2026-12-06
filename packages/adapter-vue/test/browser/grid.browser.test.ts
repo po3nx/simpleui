@@ -298,6 +298,33 @@ describe('Vue adapter — props renderer lanjutan', () => {
   });
 });
 
+describe('Vue adapter — kolom tersembunyi awal (regresi)', () => {
+  it('menyaring hiddenColumns dari header dan sel baris', async () => {
+    const ui = mount(() =>
+      h(DataGrid, {
+        columns: COLUMNS,
+        rows: [{ id: 1, name: 'Ani', total: 10 }],
+        viewOptions: { hiddenColumns: ['total'] },
+      }),
+    );
+    await ui.next();
+
+    const headerIds = [
+      ...ui.container.querySelectorAll<HTMLElement>(
+        '.sui-grid__row--header .sui-grid__header-cell',
+      ),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+    const row = ui.container.querySelector('.sui-grid__rows [role="row"]');
+    const cellIds = [
+      ...(row?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+
+    expect(headerIds).toEqual(['name']);
+    expect(cellIds).toEqual(['name']);
+    await ui.unmount();
+  });
+});
+
 describe('Vue adapter — column chooser menyaring baris (regresi)', () => {
   it('kolom tersembunyi hilang dari header dan sel baris', async () => {
     const ui = mount(() =>

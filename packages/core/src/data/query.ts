@@ -27,6 +27,10 @@ type OperatorFn = (
   collator: Intl.Collator,
 ) => boolean;
 
+function isNullish(value: unknown): value is null | undefined {
+  return value === null || value === undefined;
+}
+
 function asNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
@@ -54,28 +58,65 @@ function foldCase(value: string, collator: Intl.Collator): string {
   return value.toLocaleLowerCase(locale);
 }
 
+/**
+ * Bandingkan dua nilai. `null` berarti pasangan tidak sebanding.
+ *
+ * Semantik konservatif: nullish hanya sebanding dengan nullish (null dan
+ * undefined dianggap sama, seperti `isNull`), dan nilai yang tidak dapat
+ * direpresentasikan sebagai angka/teks tidak pernah dianggap sama atau
+ * berurutan dengan nilai lain. Dengan begitu `eq null` hanya cocok untuk sel
+ * kosong, bukan untuk semua baris.
+ */
 function compareValues(
   a: unknown,
   b: unknown,
   collator: Intl.Collator,
-): number {
+): number | null {
+  const aNullish = isNullish(a);
+  const bNullish = isNullish(b);
+  if (aNullish && bNullish) return 0;
+  if (aNullish || bNullish) return null;
+
   const aNumber = asNumber(a);
   const bNumber = asNumber(b);
   if (aNumber !== null && bNumber !== null) return aNumber - bNumber;
 
   const aText = asText(a);
   const bText = asText(b);
-  if (aText === null || bText === null) return 0;
+  if (aText === null || bText === null) return null;
   return collator.compare(aText, bText);
 }
 
+/** Kesetaraan filter: hanya nilai yang sebanding yang dapat sama. */
+function equalValues(
+  cell: unknown,
+  value: unknown,
+  collator: Intl.Collator,
+): boolean {
+  return compareValues(cell, value, collator) === 0;
+}
+
 const OPERATORS: Record<FilterOperator, OperatorFn> = {
-  eq: (cell, value, collator) => compareValues(cell, value, collator) === 0,
-  neq: (cell, value, collator) => compareValues(cell, value, collator) !== 0,
-  lt: (cell, value, collator) => compareValues(cell, value, collator) < 0,
-  lte: (cell, value, collator) => compareValues(cell, value, collator) <= 0,
-  gt: (cell, value, collator) => compareValues(cell, value, collator) > 0,
-  gte: (cell, value, collator) => compareValues(cell, value, collator) >= 0,
+  eq: (cell, value, collator) => equalValues(cell, value, collator),
+  // `neq` adalah negasi `eq`, konsisten dengan `not(eq ...)`: sel yang tidak
+  // sebanding (termasuk null vs nilai biasa) dianggap tidak sama.
+  neq: (cell, value, collator) => !equalValues(cell, value, collator),
+  lt: (cell, value, collator) => {
+    const comparison = compareValues(cell, value, collator);
+    return comparison !== null && comparison < 0;
+  },
+  lte: (cell, value, collator) => {
+    const comparison = compareValues(cell, value, collator);
+    return comparison !== null && comparison <= 0;
+  },
+  gt: (cell, value, collator) => {
+    const comparison = compareValues(cell, value, collator);
+    return comparison !== null && comparison > 0;
+  },
+  gte: (cell, value, collator) => {
+    const comparison = compareValues(cell, value, collator);
+    return comparison !== null && comparison >= 0;
+  },
   contains: (cell, value, collator) => {
     const text = asText(cell);
     const needle = asText(value);
@@ -120,13 +161,12 @@ const OPERATORS: Record<FilterOperator, OperatorFn> = {
     if (!Array.isArray(value) || value.length !== 2) return false;
 
     const bounds = value as readonly unknown[];
-    return (
-      compareValues(cell, bounds[0], collator) >= 0 &&
-      compareValues(cell, bounds[1], collator) <= 0
-    );
+    const lower = compareValues(cell, bounds[0], collator);
+    const upper = compareValues(cell, bounds[1], collator);
+    return lower !== null && upper !== null && lower >= 0 && upper <= 0;
   },
-  isNull: (cell) => cell === null || cell === undefined,
-  isNotNull: (cell) => cell !== null && cell !== undefined,
+  isNull: (cell) => isNullish(cell),
+  isNotNull: (cell) => !isNullish(cell),
 };
 
 interface ValidationState {
@@ -273,15 +313,17 @@ export function applySort<T extends object>(
     for (const descriptor of sort) {
       const left = (a as Record<string, unknown>)[descriptor.selector];
       const right = (b as Record<string, unknown>)[descriptor.selector];
-      const leftNull = left === null || left === undefined;
-      const rightNull = right === null || right === undefined;
+      const leftNull = isNullish(left);
+      const rightNull = isNullish(right);
 
       if (leftNull && rightNull) continue;
       if (leftNull) return 1;
       if (rightNull) return -1;
 
       const comparison = compareValues(left, right, collator);
-      if (comparison !== 0) return descriptor.desc ? -comparison : comparison;
+      if (comparison !== null && comparison !== 0) {
+        return descriptor.desc ? -comparison : comparison;
+      }
     }
     return 0;
   });

@@ -90,6 +90,48 @@ describe('applyFilter', () => {
     );
   });
 
+  it('memperlakukan null sebagai nilai tersendiri pada eq/neq', () => {
+    // Regresi: dulu null dianggap sama dengan nilai apa pun.
+    expect(ids(applyFilter(rows, ['age', 'eq', null], collator))).toEqual([3]);
+    expect(ids(applyFilter(rows, ['age', 'eq', 0], collator))).toEqual([]);
+    expect(ids(applyFilter(rows, ['age', 'eq', 25], collator))).toEqual([2]);
+    expect(ids(applyFilter(rows, ['age', 'neq', 25], collator))).toEqual([
+      1, 3,
+    ]);
+  });
+
+  it('menganggap field yang hilang seperti null', () => {
+    const sparse = [
+      { id: 1, name: 'Ani' },
+      { id: 2, name: 'Budi', age: 30 },
+    ] as unknown as Row[];
+
+    expect(ids(applyFilter(sparse, ['age', 'eq', null], collator))).toEqual([
+      1,
+    ]);
+    expect(ids(applyFilter(sparse, ['age', 'isNull'], collator))).toEqual([1]);
+  });
+
+  it('mengecualikan null dari perbandingan berurutan', () => {
+    // Regresi: dulu null lolos lte/gte/between karena dibandingkan sebagai 0.
+    expect(ids(applyFilter(rows, ['age', 'lte', 30], collator))).toEqual([
+      1, 2,
+    ]);
+    expect(ids(applyFilter(rows, ['age', 'gte', 0], collator))).toEqual([1, 2]);
+    expect(
+      ids(applyFilter(rows, ['age', 'between', [0, 100]], collator)),
+    ).toEqual([1, 2]);
+  });
+
+  it('tidak menyamakan nilai yang tidak sebanding', () => {
+    const withMeta = rows.map((row) => ({ ...row, meta: { id: row.id } }));
+
+    expect(applyFilter(withMeta, ['meta', 'eq', { id: 1 }], collator)).toEqual(
+      [],
+    );
+    expect(applyFilter(withMeta, ['meta', 'lte', [1]], collator)).toEqual([]);
+  });
+
   it('mendukung operator teks dengan collator', () => {
     expect(ids(applyFilter(rows, ['name', 'eq', 'ani'], collator))).toEqual([
       2,

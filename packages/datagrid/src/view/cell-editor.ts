@@ -161,15 +161,18 @@ function entryFor<T extends object>(
 class CellEditorImpl<T extends object> implements CellEditor<T> {
   readonly #options: EditingUiOptions<T>;
   readonly #columns: readonly ColumnState<T>[];
+  readonly #keyOf: (row: T) => Key;
   #session: EditorSession<T> | null = null;
   #disposed = false;
 
   constructor(
     options: EditingUiOptions<T>,
     columns: readonly ColumnState<T>[],
+    keyOf: (row: T) => Key,
   ) {
     this.#options = options;
     this.#columns = columns;
+    this.#keyOf = keyOf;
   }
 
   isEditing(): boolean {
@@ -269,12 +272,6 @@ class CellEditorImpl<T extends object> implements CellEditor<T> {
     state.cleanup = attachLookupControls(input, list, state, lookup);
     cell.replaceChildren(input, list);
     return { column, input, cell, lookup: state };
-  }
-
-  #keyOf(row: T): Key {
-    const id = this.#columns[0]?.id;
-    void id;
-    return (row as Record<string, unknown>)['id'] as Key;
   }
 
   #editableColumns(
@@ -391,9 +388,16 @@ class CellEditorImpl<T extends object> implements CellEditor<T> {
   }
 }
 
+/**
+ * `keyOf` menentukan identitas baris yang diteruskan ke callback editing
+ * (`onStart`, `onCommit`, `onCancel`, `onFormRequest`). Nilainya harus sama
+ * dengan `keyExpr` grid; identitas tidak boleh diinfer dari kolom karena key
+ * tidak selalu bernama `id`.
+ */
 export function createCellEditor<T extends object>(
   options: EditingUiOptions<T>,
   columns: readonly ColumnState<T>[],
+  keyOf: (row: T) => Key,
 ): CellEditor<T> {
-  return new CellEditorImpl(options, columns);
+  return new CellEditorImpl(options, columns, keyOf);
 }

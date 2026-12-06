@@ -172,7 +172,7 @@ class VirtualRowRenderer<T extends object> implements RowRenderer<T> {
     );
     this.#detachKeyboard = this.#attachKeyboard();
     this.#editor = options.editing
-      ? createCellEditor(options.editing, this.#columns)
+      ? createCellEditor(options.editing, this.#columns, options.keyOf)
       : undefined;
     this.#unsubscribeSelection = options.selectionChanges?.(() =>
       this.#render(),

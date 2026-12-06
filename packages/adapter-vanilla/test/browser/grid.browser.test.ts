@@ -520,6 +520,30 @@ describe('vanilla DataGrid — seleksi sinkron header dan baris (regresi)', () =
   });
 });
 
+describe('vanilla DataGrid — kolom tersembunyi awal (regresi)', () => {
+  it('menyaring hiddenColumns dari header dan sel baris', () => {
+    const host = createHost();
+    const grid = createDataGrid(
+      host,
+      baseOptions({ viewOptions: { hiddenColumns: ['total'] } }),
+    );
+    const headerIds = [
+      ...host.querySelectorAll<HTMLElement>(
+        '.sui-grid__row--header .sui-grid__header-cell',
+      ),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+    const row = host.querySelector('.sui-grid__rows [role="row"]');
+    const cellIds = [
+      ...(row?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+
+    expect(headerIds).toEqual(['name']);
+    expect(cellIds).toEqual(['name']);
+    grid.destroy();
+    host.remove();
+  });
+});
+
 describe('vanilla DataGrid — column chooser menyaring baris (regresi)', () => {
   it('kolom tersembunyi hilang dari header dan sel baris', () => {
     const host = createHost();

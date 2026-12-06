@@ -74,22 +74,31 @@
 }
 
 .sui-grid__row {
+  /* Latar baris disimpan di variabel karena sel kolom fixed memakainya untuk
+     menutup konten yang lewat di belakangnya saat scroll horizontal. Tanpa
+     latar opak, isi kolom non-fixed tampak menumpuk di belakang kolom fixed. */
+  --sui-row-background: var(--sui-color-bg-surface);
   display: flex;
   align-items: stretch;
   min-inline-size: 100%;
   border-block-end: var(--sui-border-width) solid var(--sui-color-border-subtle);
+  background: var(--sui-row-background);
+}
+
+.sui-grid__row--header {
+  --sui-row-background: var(--sui-color-bg-subtle);
 }
 
 .sui-grid__row--even {
-  background: var(--sui-color-bg-subtle);
+  --sui-row-background: var(--sui-color-bg-subtle);
 }
 
 .sui-grid__row:hover {
-  background: var(--sui-color-bg-hover);
+  --sui-row-background: var(--sui-color-bg-hover);
 }
 
 .sui-grid__row[aria-selected='true'] {
-  background: var(--sui-color-bg-selected);
+  --sui-row-background: var(--sui-color-bg-selected);
 }
 
 .sui-grid__cell,
@@ -167,13 +176,13 @@
 }
 
 .sui-grid__header-cell--sticky-start,
-.sui-grid__cell--sticky-start {
-  background: inherit;
-}
-
 .sui-grid__header-cell--sticky-end,
+.sui-grid__cell--sticky-start,
 .sui-grid__cell--sticky-end {
-  background: inherit;
+  /* Jangan `inherit`: baris bisa saja transparan sehingga isi kolom lain yang
+     tergeser tetap terlihat menumpuk. Pakai latar baris yang selalu opak. */
+  background: var(--sui-row-background);
+  background-clip: padding-box;
 }
 
 .sui-grid__header-cell--shadow-start,

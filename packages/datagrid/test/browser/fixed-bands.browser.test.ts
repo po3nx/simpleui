@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import '../../../theme/src/tokens.css';
 import '../../src/styles/grid.css';
 import { normalizeColumnModel } from '../../src/model/columns.js';
 import { createGridView } from '../../src/view/grid-view.js';
@@ -139,6 +140,63 @@ describe('fixed columns', () => {
           (cell?.getBoundingClientRect().left ?? 0),
       ),
     ).toBeLessThan(1);
+
+    renderer.dispose();
+    grid.dispose();
+    container.remove();
+  });
+});
+
+describe('fixed columns — latar opak (regresi)', () => {
+  /** Kanal alpha dari `getComputedStyle().backgroundColor`. */
+  function alphaOf(color: string): number {
+    const match = /rgba?\(([^)]+)\)/.exec(color);
+    if (!match?.[1]) return 1;
+    const parts = match[1].split(',').map((part) => Number(part.trim()));
+    return parts.length === 4 ? (parts[3] as number) : 1;
+  }
+
+  it('sel sticky menutup konten kolom lain yang lewat di belakangnya', () => {
+    const { container, grid, renderer } = mount([
+      { dataField: 'id', caption: 'ID', width: 100, fixed: 'start' },
+      { dataField: 'name', caption: 'Nama', width: 220 },
+      { dataField: 'city', caption: 'Kota', width: 220 },
+    ]);
+
+    grid.viewportElement.scrollLeft = 140;
+    grid.viewportElement.dispatchEvent(new Event('scroll'));
+
+    const bodyCells = [
+      ...grid.rowsElement.querySelectorAll<HTMLElement>(
+        '.sui-grid__cell--sticky-start',
+      ),
+    ];
+    const headerCell = grid.headerElement.querySelector<HTMLElement>(
+      '.sui-grid__header-cell--sticky-start',
+    );
+
+    expect(bodyCells).toHaveLength(2);
+    expect(headerCell).not.toBeNull();
+
+    // Sebelum perbaikan, `background: inherit` menghasilkan latar transparan
+    // pada baris ganjil sehingga isi kolom non-fixed tampak menumpuk.
+    for (const cell of [...bodyCells, headerCell as HTMLElement]) {
+      const style = getComputedStyle(cell);
+      expect(alphaOf(style.backgroundColor)).toBe(1);
+      // Sticky harus menang tumpukan terhadap sel biasa.
+      expect(style.zIndex).toBe('1');
+    }
+
+    // Latar sel mengikuti state barisnya: baris ganjil surface, baris genap
+    // subtle — keduanya opak dan sama dengan latar baris.
+    const rowBackgrounds = bodyCells.map((cell) => {
+      const row = cell.closest<HTMLElement>('.sui-grid__row');
+      expect(row).not.toBeNull();
+      const rowColor = getComputedStyle(row as HTMLElement).backgroundColor;
+      expect(getComputedStyle(cell).backgroundColor).toBe(rowColor);
+      return rowColor;
+    });
+    expect(new Set(rowBackgrounds).size).toBe(2);
 
     renderer.dispose();
     grid.dispose();

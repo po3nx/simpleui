@@ -16,7 +16,7 @@ Versi: **1.0.0**
 | `@simpleuijs/core` | 1.0.0 | 151 |
 | `@simpleuijs/datagrid` | 1.0.0 | 273 |
 | `@simpleuijs/icons` | 1.0.0 | 2 |
-| `@simpleuijs/pivotgrid` | 1.0.0 | 42 |
+| `@simpleuijs/pivotgrid` | 1.0.0 | 48 |
 | `@simpleuijs/react` | 1.0.0 | 5 |
 | `@simpleuijs/testing` | 1.0.0 | 14 |
 | `@simpleuijs/vanilla` | 1.0.0 | 9 |
@@ -527,15 +527,17 @@ Versi: **1.0.0**
 
 ## @simpleuijs/pivotgrid
 
-42 simbol publik.
+48 simbol publik.
 
 ### class
 
+- `PivotCubeError`
 - `PivotFieldError`
 - `PivotPathError`
 
 ### const
 
+- `DEFAULT_MAX_PIVOT_CELLS`
 - `MAX_PIVOT_LEVELS`
 - `MAX_PIVOT_MEASURES`
 - `MAX_PIVOT_PATH_DEPTH`
@@ -544,6 +546,7 @@ Versi: **1.0.0**
 
 ### function
 
+- `buildPivotCube`
 - `createPivotFieldModel`
 - `encodePivotPath`
 - `filterPivotMembers`
@@ -556,9 +559,12 @@ Versi: **1.0.0**
 
 ### interface
 
+- `BuildPivotCubeOptions`
 - `PivotCellClickEvent`
 - `PivotCellPreparedEvent`
 - `PivotCellReference`
+- `PivotCube`
+- `PivotCubeCell`
 - `PivotDisposingEvent`
 - `PivotExpandEvent`
 - `PivotExportedEvent`

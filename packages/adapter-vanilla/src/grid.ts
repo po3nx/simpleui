@@ -72,6 +72,17 @@ export interface VanillaDataGrid {
   destroy(): void;
 }
 
+function hiddenColumnsFrom(
+  viewOptions: Readonly<Record<string, unknown>> | undefined,
+): readonly string[] {
+  const hidden = viewOptions?.['hiddenColumns'];
+  return Array.isArray(hidden)
+    ? hidden.filter(
+        (columnId): columnId is string => typeof columnId === 'string',
+      )
+    : [];
+}
+
 function keyResolver(
   keyExpr: VanillaDataGridOptions['keyExpr'],
 ): (row: RowRecord) => Key {
@@ -111,6 +122,64 @@ function forwardVisibility(
  * Handler yang tidak dikirim ulang tetap aktif: `update` parsial tidak boleh
  * mematikan interaksi yang sudah tersambung.
  */
+function syncHiddenColumns(
+  next: VanillaDataGridOptions,
+  previous: VanillaDataGridOptions,
+  view: GridView<RowRecord>,
+  setHidden: (hidden: readonly string[]) => void,
+): boolean {
+  if (
+    next.viewOptions?.['hiddenColumns'] ===
+    previous.viewOptions?.['hiddenColumns']
+  ) {
+    return false;
+  }
+  const hidden = hiddenColumnsFrom(next.viewOptions);
+  view.setHiddenColumns(hidden);
+  setHidden(hidden);
+  return true;
+}
+
+interface GridUpdateContext {
+  readonly next: VanillaDataGridOptions;
+  readonly previous: VanillaDataGridOptions;
+  readonly rows: readonly RowRecord[];
+  readonly view: GridView<RowRecord>;
+  readonly renderer: RowRenderer<RowRecord>;
+  readonly setColumns: (columns: readonly ColumnState<RowRecord>[]) => void;
+  readonly setRows: (rows: readonly RowRecord[]) => void;
+}
+
+function syncGridUpdate({
+  next,
+  previous,
+  rows,
+  view,
+  renderer,
+  setColumns,
+  setRows,
+}: GridUpdateContext): void {
+  const columnsChanged = next.columns !== previous.columns;
+  if (columnsChanged) setColumns(normalizeColumnModel(next.columns));
+  if (next.rows !== rows) {
+    setRows(next.rows);
+    view.setRowCount(next.rows.length);
+  } else if (columnsChanged) {
+    renderer.setRows(next.rows);
+  }
+  if (next.sortBy) view.setSorting(next.sortBy);
+  if (next.selectedKeys) {
+    view.setSelection(next.selectedKeys);
+    renderer.setRows(next.rows);
+  }
+  view.setPaging({
+    pageIndex: next.pageIndex ?? 0,
+    pageSize: next.pageSize ?? 20,
+    totalCount: next.totalCount ?? next.rows.length,
+    itemCount: next.rows.length,
+  });
+}
+
 function withPreservedHandlers(
   next: VanillaDataGridOptions,
   previous: VanillaDataGridOptions,
@@ -141,6 +210,7 @@ class VanillaDataGridImpl implements VanillaDataGrid {
   constructor(container: HTMLElement, options: VanillaDataGridOptions) {
     this.#options = options;
     this.#columns = normalizeColumnModel(options.columns);
+    this.#hidden = hiddenColumnsFrom(options.viewOptions);
     this.#rows = options.rows;
     this.#keyOf = keyResolver(options.keyExpr);
     this.#view = this.#createView(container);
@@ -276,28 +346,30 @@ class VanillaDataGridImpl implements VanillaDataGrid {
   }
 
   update(options: VanillaDataGridOptions): void {
-    if (options.columns !== this.#options.columns) {
-      this.#columns = normalizeColumnModel(options.columns);
-      this.#view.setColumns(this.#columns);
+    if (
+      syncHiddenColumns(options, this.#options, this.#view, (hidden) => {
+        this.#hidden = hidden;
+      })
+    ) {
       this.#renderer.setColumns(this.#rendererColumns());
     }
-    if (options.rows !== this.#rows) {
-      this.#rows = options.rows;
-      this.#renderer.setRows(this.#rows);
-      this.#view.setRowCount(this.#rows.length);
-    }
-    if (options.sortBy) this.#view.setSorting(options.sortBy);
-    if (options.selectedKeys) {
-      this.#view.setSelection(options.selectedKeys);
-      this.#renderer.setRows(this.#rows);
-    }
-    this.#view.setPaging({
-      pageIndex: options.pageIndex ?? 0,
-      pageSize: options.pageSize ?? 20,
-      totalCount: options.totalCount ?? this.#rows.length,
-      itemCount: this.#rows.length,
-    });
     const previous = this.#options;
+    syncGridUpdate({
+      next: options,
+      previous,
+      rows: this.#rows,
+      view: this.#view,
+      renderer: this.#renderer,
+      setColumns: (columns) => {
+        this.#columns = columns;
+        this.#view.setColumns(columns);
+        this.#renderer.setColumns(this.#rendererColumns());
+      },
+      setRows: (rows) => {
+        this.#rows = rows;
+        this.#renderer.setRows(rows);
+      },
+    });
     this.#options = withPreservedHandlers(options, previous);
     syncLocale(options.locale, previous.locale, this.#renderer);
     syncStatus(options.status, previous.status, () => this.#applyStatus());
