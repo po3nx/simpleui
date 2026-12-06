@@ -1,6 +1,10 @@
+import type { Key } from '@simpleuijs/core';
 import { describe, expect, it, vi } from 'vitest';
 import '../../src/styles/grid.css';
-import { normalizeColumnModel } from '../../src/model/columns.js';
+import {
+  normalizeColumnModel,
+  type ColumnState,
+} from '../../src/model/columns.js';
 import { createGridView } from '../../src/view/grid-view.js';
 import { createRowRenderer } from '../../src/view/row-renderer.js';
 import type { EditingUiOptions } from '../../src/view/cell-editor.js';
@@ -17,25 +21,30 @@ const COLUMNS = normalizeColumnModel<Row>([
 ]);
 const ROWS: Row[] = [{ id: 1, name: 'Ani', total: 10 }];
 
-function setup(editing: EditingUiOptions<Row>) {
+function mountGrid<TRow extends object>(
+  columns: readonly ColumnState<TRow>[],
+  rows: readonly TRow[],
+  keyOf: (row: TRow) => Key,
+  editing: EditingUiOptions<TRow>,
+) {
   const container = document.createElement('div');
   container.style.width = '500px';
   container.style.height = '200px';
   document.body.append(container);
-  const grid = createGridView<Row>({
+  const grid = createGridView<TRow>({
     container,
-    columns: COLUMNS,
-    rowCount: ROWS.length,
+    columns,
+    rowCount: rows.length,
     rowHeight: 40,
   });
-  const renderer = createRowRenderer<Row>({
+  const renderer = createRowRenderer<TRow>({
     gridElement: grid.element,
     viewportElement: grid.viewportElement,
     spacerElement: grid.spacerElement,
     rowsElement: grid.rowsElement,
-    columns: COLUMNS,
-    rows: ROWS,
-    keyOf: (row) => row.id,
+    columns,
+    rows,
+    keyOf,
     editing,
   });
   const cell = (columnId: string): HTMLElement =>
@@ -43,6 +52,10 @@ function setup(editing: EditingUiOptions<Row>) {
       `[data-column-id="${columnId}"]`,
     ) as HTMLElement;
   return { container, grid, renderer, cell };
+}
+
+function setup(editing: EditingUiOptions<Row>) {
+  return mountGrid(COLUMNS, ROWS, (row) => row.id, editing);
 }
 
 describe('editing UI — cell mode', () => {
@@ -159,6 +172,63 @@ describe('editing UI — row mode', () => {
       },
       ROWS[0],
     );
+
+    renderer.dispose();
+    grid.dispose();
+    container.remove();
+  });
+});
+
+interface UuidRow {
+  uuid: string;
+  name: string;
+}
+
+const UUID_COLUMNS = normalizeColumnModel<UuidRow>([
+  { dataField: 'name', caption: 'Nama', width: 140 },
+]);
+const UUID_ROWS: UuidRow[] = [{ uuid: 'u-1', name: 'Ani' }];
+
+function setupUuid(editing: EditingUiOptions<UuidRow>) {
+  return mountGrid(UUID_COLUMNS, UUID_ROWS, (row) => row.uuid, editing);
+}
+
+describe('editing UI — keyExpr kustom', () => {
+  it('onCommit menerima key dari keyOf, bukan field id', () => {
+    const onCommit = vi.fn();
+    const { container, grid, renderer, cell } = setupUuid({
+      mode: 'cell',
+      onCommit,
+    });
+    cell('name').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const input =
+      cell('name').querySelector<HTMLInputElement>('.sui-grid__editor');
+    if (!input) throw new Error('editor tidak muncul');
+    input.value = 'Ani Baru';
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+
+    expect(onCommit).toHaveBeenCalledWith(
+      'u-1',
+      { name: 'Ani Baru' },
+      UUID_ROWS[0],
+    );
+
+    renderer.dispose();
+    grid.dispose();
+    container.remove();
+  });
+
+  it('mode form meneruskan key dari keyOf ke onFormRequest', () => {
+    const onFormRequest = vi.fn();
+    const { container, grid, renderer, cell } = setupUuid({
+      mode: 'form',
+      onFormRequest,
+    });
+    cell('name').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+
+    expect(onFormRequest).toHaveBeenCalledWith(UUID_ROWS[0], 'u-1');
 
     renderer.dispose();
     grid.dispose();

@@ -128,13 +128,18 @@ export function createScrollHandler<T extends object>(
   dom: Skeleton,
   header: HeaderController<T>,
   options: GridViewOptions<T>,
+  getColumns: () => readonly ColumnState<T>[],
 ): () => void {
   let lastScrollLeft = dom.viewportElement.scrollLeft;
   const handler = (): void => {
     const left = dom.viewportElement.scrollLeft;
     if (left !== lastScrollLeft) {
       lastScrollLeft = left;
-      header.render(options.columns);
+      // Render ulang header untuk virtualisasi kolom wajib memakai daftar
+      // kolom yang sama dengan render awal (withSelection + hidden), bukan
+      // `options.columns` mentah; kalau tidak, kolom seleksi hilang dan
+      // kolom tersembunyi muncul kembali saat scroll horizontal.
+      header.render(getColumns());
     }
     dom.headerElement.scrollLeft = left;
     dom.footerElement.scrollLeft = left;

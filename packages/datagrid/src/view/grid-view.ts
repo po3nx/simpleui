@@ -210,6 +210,9 @@ interface Interactive<T extends object> {
   readonly filterVisible: (
     columns: readonly ColumnState<T>[],
   ) => readonly ColumnState<T>[];
+  /** Kolom terkini setelah seleksi + filter hidden (dipakai scroll header). */
+  readonly getColumns: () => readonly ColumnState<T>[];
+  readonly setColumns: (columns: readonly ColumnState<T>[]) => void;
 }
 
 interface Disposables {
@@ -305,17 +308,35 @@ function createSelectionFor<T extends object>(
   );
 }
 
-function createInteractive<T extends object>(
+interface ColumnView<T extends object> {
+  readonly hidden: Set<string>;
+  readonly filterRow: FilterRow | undefined;
+  readonly header: HeaderController<T>;
+  /** Semua kolom sumber terkini, termasuk yang sedang disembunyikan. */
+  allColumns(): readonly ColumnState<T>[];
+  /** Kolom untuk render header: seleksi + tanpa kolom tersembunyi. */
+  getColumns(): readonly ColumnState<T>[];
+  withSelection(columns: readonly ColumnState<T>[]): readonly ColumnState<T>[];
+  filterVisible(columns: readonly ColumnState<T>[]): readonly ColumnState<T>[];
+  setHidden(columnIds: readonly string[]): void;
+  setColumns(columns: readonly ColumnState<T>[]): void;
+  refresh(): void;
+}
+
+/**
+ * Sumber kolom + header. Semua render ulang (seleksi, hidden, `setColumns`,
+ * scroll horizontal) memakai `getColumns()` yang sama dengan render awal;
+ * `options.columns` mentah tidak boleh dipakai langsung karena akan
+ * menghilangkan kolom seleksi dan memunculkan kolom tersembunyi.
+ */
+function createColumnView<T extends object>(
   options: GridViewOptions<T>,
   dom: Skeleton,
-): Interactive<T> {
-  const searchPanel = createSearch(options);
-  const summaryFooter = attachSummary(options, dom);
-  const pager = attachPager(options, dom);
-  if (searchPanel) dom.host.prepend(searchPanel.element);
+  selection: SelectionState<T> | undefined,
+  searchPanel: SearchPanel | undefined,
+): ColumnView<T> {
   const hidden = new Set(options.hiddenColumns ?? []);
-  let refreshSelection = (): void => {};
-  const selection = createSelectionFor(options, dom, () => refreshSelection());
+  let source: readonly ColumnState<T>[] = options.columns;
   const filterVisible = (
     columns: readonly ColumnState<T>[],
   ): readonly ColumnState<T>[] =>
@@ -326,25 +347,55 @@ function createInteractive<T extends object>(
     const visible = filterVisible(columns);
     return selection ? [selection.column, ...visible] : visible;
   };
-  const filterRow = createFilter(options, withSelection(options.columns));
-  const header = createHeader(
-    options,
-    dom,
+  const getColumns = (): readonly ColumnState<T>[] => withSelection(source);
+  const filterRow = createFilter(options, getColumns());
+  const header = createHeader(options, dom, filterRow, getColumns());
+  const refresh = (): void => header.render(getColumns());
+  return {
+    hidden,
     filterRow,
-    withSelection(options.columns),
-  );
-  refreshSelection = () => header.render(withSelection(options.columns));
-  function setHidden(columnIds: readonly string[]): void {
-    hidden.clear();
-    columnIds.forEach((id) => hidden.add(id));
-    options.onVisibilityChange?.([...hidden]);
-    header.render(withSelection(options.columns));
-  }
+    header,
+    allColumns: () => source,
+    getColumns,
+    withSelection,
+    filterVisible,
+    refresh,
+    setHidden: (columnIds) => {
+      hidden.clear();
+      columnIds.forEach((id) => hidden.add(id));
+      options.onVisibilityChange?.([...hidden]);
+      refresh();
+    },
+    setColumns: (columns) => {
+      source = columns;
+      refresh();
+      const visible = filterVisible(columns);
+      filterRow?.setColumns(visible as never);
+      if (!options.searchFields) {
+        searchPanel?.setFields(searchableFields(visible));
+      }
+    },
+  };
+}
+
+function createInteractive<T extends object>(
+  options: GridViewOptions<T>,
+  dom: Skeleton,
+): Interactive<T> {
+  const searchPanel = createSearch(options);
+  const summaryFooter = attachSummary(options, dom);
+  const pager = attachPager(options, dom);
+  if (searchPanel) dom.host.prepend(searchPanel.element);
+  let refreshSelection = (): void => {};
+  const selection = createSelectionFor(options, dom, () => refreshSelection());
+  const columns = createColumnView(options, dom, selection, searchPanel);
+  refreshSelection = columns.refresh;
   const columnChooser = options.columnChooser
     ? createColumnChooser({
-        getColumns: () => options.columns as readonly ColumnState<unknown>[],
-        getHidden: () => hidden,
-        onChange: setHidden,
+        getColumns: () =>
+          columns.allColumns() as readonly ColumnState<unknown>[],
+        getHidden: () => columns.hidden,
+        onChange: columns.setHidden,
       })
     : undefined;
   if (columnChooser) dom.host.prepend(columnChooser.element);
@@ -352,16 +403,18 @@ function createInteractive<T extends object>(
 
   return {
     searchPanel,
-    filterRow,
+    filterRow: columns.filterRow,
     pager,
-    header,
+    header: columns.header,
     selection,
     isSelectedKey: (key) => selection?.isSelected(key) ?? false,
-    withSelection,
+    withSelection: columns.withSelection,
+    getColumns: columns.getColumns,
+    setColumns: columns.setColumns,
     columnChooser,
     contextMenu,
-    setHidden,
-    filterVisible,
+    setHidden: columns.setHidden,
+    filterVisible: columns.filterVisible,
     summaryFooter,
   };
 }
@@ -379,12 +432,7 @@ interface GridApiContext<T extends object> {
   readonly summaryFooter: SummaryFooter<T> | undefined;
   readonly selection: SelectionState<T> | undefined;
   readonly isSelectedKey: (key: Key) => boolean;
-  readonly withSelection: (
-    columns: readonly ColumnState<T>[],
-  ) => readonly ColumnState<T>[];
-  readonly filterVisible: (
-    columns: readonly ColumnState<T>[],
-  ) => readonly ColumnState<T>[];
+  readonly setColumns: (columns: readonly ColumnState<T>[]) => void;
   readonly columnChooser: ColumnChooser | undefined;
   readonly contextMenu: ContextMenu | undefined;
   readonly setHidden: (columnIds: readonly string[]) => void;
@@ -404,14 +452,7 @@ function createGridApi<T extends object>(ctx: GridApiContext<T>): GridView<T> {
     setStatus: (kind, statusOptions) =>
       applyStatus(ctx.dom.element, ctx.status, kind, statusOptions),
     setRowCount: (count) => applyRowCount(ctx.dom, ctx.rowHeight, count),
-    setColumns: (next) => {
-      ctx.header.render(ctx.withSelection(next));
-      const visible = ctx.filterVisible(next);
-      ctx.filterRow?.setColumns(visible as never);
-      if (!ctx.options.searchFields) {
-        ctx.searchPanel?.setFields(searchableFields(visible));
-      }
-    },
+    setColumns: (next) => ctx.setColumns(next),
     selectionColumn: ctx.selection?.column,
     isSelectedKey: ctx.isSelectedKey,
     subscribeSelection: (listener) =>
@@ -456,10 +497,11 @@ export function createGridView<T extends object>(
     header,
     selection,
     withSelection,
+    getColumns,
+    setColumns,
     columnChooser,
     contextMenu,
     setHidden,
-    filterVisible,
     summaryFooter,
     isSelectedKey,
   } = createInteractive(options, dom);
@@ -467,7 +509,9 @@ export function createGridView<T extends object>(
   mountGrid(options, dom, header, withSelection(options.columns));
 
   const status = createStatus(options, dom.host);
-  const onScroll = createScrollHandler(dom, header, options);
+  // Header di-render ulang saat scroll horizontal untuk virtualisasi kolom;
+  // daftar kolomnya harus sama dengan render awal (seleksi + hidden).
+  const onScroll = createScrollHandler(dom, header, options, getColumns);
   return createGridApi({
     options,
     dom,
@@ -479,8 +523,7 @@ export function createGridView<T extends object>(
     status,
     summaryFooter: summaryFooter as SummaryFooter<T> | undefined,
     selection,
-    withSelection,
-    filterVisible,
+    setColumns,
     columnChooser,
     contextMenu,
     setHidden,
