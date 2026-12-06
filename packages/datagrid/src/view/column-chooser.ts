@@ -1,4 +1,5 @@
 import type { ColumnState } from '../model/columns.js';
+import { choosableColumns } from '../model/column-view.js';
 import { SELECTION_COLUMN_ID } from './selection-column.js';
 
 /**
@@ -42,9 +43,7 @@ class ColumnChooserImpl implements ColumnChooser {
   }
 
   #columns(): readonly ColumnState<unknown>[] {
-    return this.#options
-      .getColumns()
-      .filter((column) => column.id !== SELECTION_COLUMN_ID);
+    return choosableColumns(this.#options.getColumns(), SELECTION_COLUMN_ID);
   }
 
   #apply(visibleId: string, visible: boolean): void {
