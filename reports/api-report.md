@@ -1,6 +1,6 @@
 # SimpleUI API Report
 
-Versi: **1.1.0**
+Versi: **1.1.1**
 
 > Dihasilkan oleh `pnpm api:report`. API Extractor belum tersedia untuk
 > TypeScript 7 (FND-029), sehingga laporan memindai `.d.ts` dan re-export.
@@ -11,16 +11,16 @@ Versi: **1.1.0**
 
 | Paket | Versi | Simbol |
 | --- | ---: | ---: |
-| `@simpleuijs/angular` | 1.1.0 | 5 |
-| `@simpleuijs/charts` | 1.1.0 | 1 |
-| `@simpleuijs/core` | 1.1.0 | 151 |
-| `@simpleuijs/datagrid` | 1.1.0 | 273 |
-| `@simpleuijs/icons` | 1.1.0 | 2 |
-| `@simpleuijs/pivotgrid` | 1.1.0 | 48 |
-| `@simpleuijs/react` | 1.1.0 | 5 |
-| `@simpleuijs/testing` | 1.1.0 | 14 |
-| `@simpleuijs/vanilla` | 1.1.0 | 9 |
-| `@simpleuijs/vue` | 1.1.0 | 5 |
+| `@simpleuijs/angular` | 1.1.1 | 5 |
+| `@simpleuijs/charts` | 1.1.1 | 1 |
+| `@simpleuijs/core` | 1.1.1 | 151 |
+| `@simpleuijs/datagrid` | 1.1.1 | 273 |
+| `@simpleuijs/icons` | 1.1.1 | 2 |
+| `@simpleuijs/pivotgrid` | 1.1.1 | 48 |
+| `@simpleuijs/react` | 1.1.1 | 5 |
+| `@simpleuijs/testing` | 1.1.1 | 14 |
+| `@simpleuijs/vanilla` | 1.1.1 | 9 |
+| `@simpleuijs/vue` | 1.1.1 | 5 |
 
 ## @simpleuijs/angular
 

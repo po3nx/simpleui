@@ -1,5 +1,13 @@
 # @simpleuijs/angular
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies [c10c4ef]
+  - @simpleuijs/core@1.1.1
+  - @simpleuijs/datagrid@1.1.1
+
 ## 1.1.0
 
 ### Patch Changes
