@@ -26,7 +26,7 @@ for (const entry of readdirSync(path.join(ROOT, 'packages'), {
 const failures = [];
 const rows = [];
 for (const manifest of packages) {
-  const url = `https://registry.npmjs.org/${manifest.name.replace('/', '%2f')}`;
+  const url = `https://registry.npmjs.org/${manifest.name.replaceAll('/', '%2f')}`;
   const response = await fetch(url);
   if (!response.ok) {
     failures.push(`${manifest.name}: registry HTTP ${response.status}`);
