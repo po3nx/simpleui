@@ -5,7 +5,7 @@
  * PV-004: field model + sort/filter member. PV-005: cube builder sparse.
  * Renderer menyusul pada PV-010.
  */
-export const PIVOTGRID_VERSION = '1.0.0';
+export const PIVOTGRID_VERSION = '1.1.0';
 
 export type {
   PivotCellClickEvent,

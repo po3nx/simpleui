@@ -1,5 +1,15 @@
 # @simpleuijs/icons
 
+## 1.1.0
+
+### Patch Changes
+
+- f5066ec: Sinkronkan konstanta `VERSION`/`*_VERSION` dengan rilis stabil `1.0.0` dan
+  perbarui API report.
+- f29c791: Ganti scope npm dari `@simpleui/*` ke `@simpleuijs/*` karena organisasi
+  `simpleui` sudah dipakai; semua impor, dokumentasi, contoh, dan paket
+  diselaraskan.
+
 ## 1.0.0
 
 ### Major Changes

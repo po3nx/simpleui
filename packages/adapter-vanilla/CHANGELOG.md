@@ -1,5 +1,37 @@
 # @simpleuijs/vanilla
 
+## 1.1.0
+
+### Patch Changes
+
+- 0752669: Kolom yang disembunyikan lewat column chooser kini ikut dicabut dari sel baris,
+  bukan hanya dari header. Sebelumnya header menyusut tetapi baris tetap memuat
+  kolom tersembunyi sehingga isi grid tidak lagi sejajar dengan judulnya.
+  Keempat adapter menyambungkan `onVisibilityChange` dan menyaring kolom sebelum
+  diberikan ke renderer.
+- 0478e9a: Perbaikan filter null dan isolasi abort cache di core; header saat scroll
+  horizontal, key editor mengikuti `keyExpr`, dan latar opak kolom fixed di
+  DataGrid; `viewOptions.hiddenColumns` kini dihormati keempat adapter sejak
+  render pertama; cube builder sparse dengan subtotal dan grand total (PV-005).
+- f29c791: Ganti scope npm dari `@simpleui/*` ke `@simpleuijs/*` karena organisasi
+  `simpleui` sudah dipakai; semua impor, dokumentasi, contoh, dan paket
+  diselaraskan.
+- a05fd76: Perbaiki state controlled pada adapter vanilla: callback `onSortChange`,
+  `onSelectionChange`, `onPageChange`, dan `onSearchChange` kini memakai opsi
+  terkini, bukan nilai yang ditangkap saat grid dibuat. Sebelumnya konsumen yang
+  memanggil `update()` di dalam handler langsung ditimpa kembali dengan nilai
+  lama, sehingga indikator sorting kembali "none" dan seleksi batal.
+- Updated dependencies [17bb43c]
+- Updated dependencies [fbc54a0]
+- Updated dependencies [9325b90]
+- Updated dependencies [f9b9468]
+- Updated dependencies [0478e9a]
+- Updated dependencies [f5066ec]
+- Updated dependencies [a4d5687]
+- Updated dependencies [f29c791]
+  - @simpleuijs/datagrid@1.1.0
+  - @simpleuijs/core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

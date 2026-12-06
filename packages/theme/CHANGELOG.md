@@ -1,5 +1,22 @@
 # @simpleuijs/theme
 
+## 1.1.0
+
+### Minor Changes
+
+- 17bb43c: - Band header ikut menyesuaikan lebar saat kolom daun di-resize (drag maupun
+  keyboard), bukan hanya saat header dirender ulang.
+  - Popup column chooser tidak lagi tertutup header sticky: token baru
+    `--sui-z-popover` (1200) berada di atas `--sui-z-sticky` (1100).
+
+### Patch Changes
+
+- f29c791: Ganti scope npm dari `@simpleui/*` ke `@simpleuijs/*` karena organisasi
+  `simpleui` sudah dipakai; semua impor, dokumentasi, contoh, dan paket
+  diselaraskan.
+- 56a58ee: Test token menormalkan CRLF agar lolos di Windows; nightly benchmark membangun
+  `@simpleuijs/testing` sebelum menjalankan harness.
+
 ## 1.0.0
 
 ### Major Changes
