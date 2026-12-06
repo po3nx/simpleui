@@ -1,6 +1,6 @@
 {
   "name": "@simpleuijs/icons",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Tree-shakeable SVG icons for SimpleUI",
   "license": "Apache-2.0",
   "type": "module",
