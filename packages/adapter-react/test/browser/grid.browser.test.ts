@@ -282,6 +282,31 @@ describe('React adapter — props renderer lanjutan', () => {
   });
 });
 
+describe('React adapter — kolom tersembunyi awal (regresi)', () => {
+  it('menyaring hiddenColumns dari header dan sel baris', async () => {
+    const ui = render({
+      columns: COLUMNS,
+      rows: [{ id: 1, name: 'Ani', total: 10 }],
+      viewOptions: { hiddenColumns: ['total'] },
+    });
+    await ui.mount();
+
+    const headerIds = [
+      ...ui.container.querySelectorAll<HTMLElement>(
+        '.sui-grid__row--header .sui-grid__header-cell',
+      ),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+    const row = ui.container.querySelector('.sui-grid__rows [role="row"]');
+    const cellIds = [
+      ...(row?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+
+    expect(headerIds).toEqual(['name']);
+    expect(cellIds).toEqual(['name']);
+    await ui.unmount();
+  });
+});
+
 describe('React adapter — column chooser menyaring baris (regresi)', () => {
   it('kolom tersembunyi hilang dari header dan sel baris', async () => {
     const ui = render({

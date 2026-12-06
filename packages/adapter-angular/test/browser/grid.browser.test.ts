@@ -37,6 +37,7 @@ interface Inputs {
   sortBy?: unknown;
   selectionMode?: unknown;
   selectedKeys?: unknown;
+  viewOptions?: unknown;
 }
 
 async function mount(initial: Inputs) {
@@ -296,6 +297,30 @@ describe('Angular adapter — props renderer lanjutan', () => {
     });
     expect(harness.host.querySelector('[role="grid"]')).not.toBeNull();
     harness.destroy();
+  });
+});
+
+describe('Angular adapter — kolom tersembunyi awal (regresi)', () => {
+  it('menyaring hiddenColumns dari header dan sel baris', async () => {
+    const ui = await mount({
+      columns: COLUMNS,
+      rows: [{ id: 1, name: 'Ani', total: 10 }],
+      viewOptions: { hiddenColumns: ['total'] },
+    });
+
+    const headerIds = [
+      ...ui.host.querySelectorAll<HTMLElement>(
+        '.sui-grid__row--header .sui-grid__header-cell',
+      ),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+    const row = ui.host.querySelector('.sui-grid__rows [role="row"]');
+    const cellIds = [
+      ...(row?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []),
+    ].map((cell) => cell.getAttribute('data-column-id'));
+
+    expect(headerIds).toEqual(['name']);
+    expect(cellIds).toEqual(['name']);
+    ui.destroy();
   });
 });
 

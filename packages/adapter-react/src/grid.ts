@@ -94,6 +94,73 @@ function syncStatus(
   if (next !== previous) apply();
 }
 
+function hiddenColumnsFrom(
+  viewOptions: Readonly<Record<string, unknown>> | undefined,
+): readonly string[] {
+  const hidden = viewOptions?.['hiddenColumns'];
+  return Array.isArray(hidden)
+    ? hidden.filter(
+        (columnId): columnId is string => typeof columnId === 'string',
+      )
+    : [];
+}
+
+interface GridUpdateContext<T extends object> {
+  readonly next: DataGridProps<T>;
+  readonly previous: DataGridProps<T>;
+  readonly rows: readonly T[];
+  readonly view: GridView<T>;
+  readonly setColumns: (columns: readonly ColumnState<T>[]) => void;
+  readonly setRows: (rows: readonly T[]) => void;
+}
+
+function syncGridUpdate<T extends object>({
+  next,
+  previous,
+  rows,
+  view,
+  setColumns,
+  setRows,
+}: GridUpdateContext<T>): void {
+  const columnsChanged = next.columns !== previous.columns;
+  if (columnsChanged) setColumns(normalizeColumnModel(next.columns));
+  if (next.rows !== rows) {
+    setRows(next.rows);
+    view.setRowCount(next.rows.length);
+  } else if (columnsChanged) {
+    setRows(next.rows);
+  }
+  if (next.sortBy) view.setSorting(next.sortBy);
+  if (next.selectedKeys) {
+    view.setSelection(next.selectedKeys);
+    setRows(next.rows);
+  }
+  view.setPaging({
+    pageIndex: next.pageIndex ?? 0,
+    pageSize: next.pageSize ?? 20,
+    totalCount: next.totalCount ?? next.rows.length,
+    itemCount: next.rows.length,
+  });
+}
+
+function syncHiddenColumns<T extends object>(
+  next: DataGridProps<T>,
+  previous: DataGridProps<T>,
+  view: GridView<T>,
+  setHidden: (hidden: readonly string[]) => void,
+): boolean {
+  if (
+    next.viewOptions?.['hiddenColumns'] ===
+    previous.viewOptions?.['hiddenColumns']
+  ) {
+    return false;
+  }
+  const hidden = hiddenColumnsFrom(next.viewOptions);
+  view.setHiddenColumns(hidden);
+  setHidden(hidden);
+  return true;
+}
+
 class ReactGridController<T extends object> {
   readonly #host: HTMLElement;
   #props: DataGridProps<T>;
@@ -109,6 +176,7 @@ class ReactGridController<T extends object> {
     this.#host = host;
     this.#props = props;
     this.#columns = normalizeColumnModel(props.columns);
+    this.#hidden = hiddenColumnsFrom(props.viewOptions);
     this.#rows = props.rows;
     this.#keyOf = keyResolver(props.keyExpr);
     this.#mount();
@@ -241,31 +309,30 @@ class ReactGridController<T extends object> {
   update(props: DataGridProps<T>): void {
     const view = this.#view;
     if (!view) return;
-    const columnsChanged = props.columns !== this.#props.columns;
-    const rowsChanged = props.rows !== this.#rows;
-
-    if (columnsChanged) {
-      this.#columns = normalizeColumnModel(props.columns);
-      view.setColumns(this.#columns);
+    if (
+      syncHiddenColumns(props, this.#props, view, (hidden) => {
+        this.#hidden = hidden;
+      })
+    ) {
       this.#renderer?.setColumns(this.#rendererColumns());
     }
-    if (rowsChanged) {
-      this.#rows = props.rows;
-      this.#renderer?.setRows(this.#rows);
-      view.setRowCount(this.#rows.length);
-    }
-    if (props.sortBy) view.setSorting(props.sortBy);
-    if (props.selectedKeys) {
-      view.setSelection(props.selectedKeys);
-      this.#renderer?.setRows(this.#rows);
-    }
-    view.setPaging({
-      pageIndex: props.pageIndex ?? 0,
-      pageSize: props.pageSize ?? 20,
-      totalCount: props.totalCount ?? this.#rows.length,
-      itemCount: this.#rows.length,
-    });
+
     const previous = this.#props;
+    syncGridUpdate({
+      next: props,
+      previous,
+      rows: this.#rows,
+      view,
+      setColumns: (columns) => {
+        this.#columns = columns;
+        view.setColumns(columns);
+        this.#renderer?.setColumns(this.#rendererColumns());
+      },
+      setRows: (rows) => {
+        this.#rows = rows;
+        this.#renderer?.setRows(rows);
+      },
+    });
     this.#props = props;
     syncLocale(props.locale, previous.locale, this.#renderer);
     syncStatus(props.status, previous.status, () => this.#applyStatus());

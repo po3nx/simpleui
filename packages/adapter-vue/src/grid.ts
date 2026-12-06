@@ -36,6 +36,9 @@ import {
 
 type RowRecord = Record<string, unknown>;
 
+type GridStatusProp = 'loading' | 'empty' | 'no-data' | 'error' | null;
+type SelectionModeProp = 'none' | 'single' | 'multiple';
+
 export interface VueDataGridProps {
   readonly columns: readonly ColumnOptions<RowRecord>[];
   readonly rows: readonly RowRecord[];
@@ -73,6 +76,17 @@ export interface VueDataGridProps {
   readonly status?:
     'loading' | 'empty' | 'no-data' | 'error' | null | undefined;
   readonly statusMessage?: string | undefined;
+}
+
+function hiddenColumnsFrom(
+  viewOptions: Readonly<Record<string, unknown>> | undefined,
+): readonly string[] {
+  const hidden = viewOptions?.['hiddenColumns'];
+  return Array.isArray(hidden)
+    ? hidden.filter(
+        (columnId): columnId is string => typeof columnId === 'string',
+      )
+    : [];
 }
 
 function keyResolver(
@@ -148,6 +162,68 @@ function syncStatus(
   if (next !== previous) apply();
 }
 
+interface GridUpdateContext {
+  readonly next: VueDataGridProps;
+  readonly previous: VueDataGridProps;
+  readonly rows: readonly RowRecord[];
+  readonly slots: Slots;
+  readonly view: GridView<RowRecord>;
+  readonly renderer: RowRenderer<RowRecord> | undefined;
+  readonly setColumns: (columns: readonly ColumnState<RowRecord>[]) => void;
+  readonly setRows: (rows: readonly RowRecord[]) => void;
+}
+
+function syncGridUpdate({
+  next,
+  previous,
+  rows,
+  slots,
+  view,
+  renderer,
+  setColumns,
+  setRows,
+}: GridUpdateContext): void {
+  const columnsChanged = next.columns !== previous.columns;
+  if (columnsChanged) {
+    setColumns(normalizeColumnModel(decorateColumns(next.columns, slots)));
+  }
+  if (next.rows !== rows) {
+    setRows(next.rows);
+    view.setRowCount(next.rows.length);
+  } else if (columnsChanged) {
+    renderer?.setRows(next.rows);
+  }
+  if (next.sortBy) view.setSorting(next.sortBy);
+  if (next.selectedKeys) {
+    view.setSelection(next.selectedKeys);
+    renderer?.setRows(next.rows);
+  }
+  view.setPaging({
+    pageIndex: next.pageIndex ?? 0,
+    pageSize: next.pageSize ?? 20,
+    totalCount: next.totalCount ?? next.rows.length,
+    itemCount: next.rows.length,
+  });
+}
+
+function syncHiddenColumns(
+  next: VueDataGridProps,
+  previous: VueDataGridProps,
+  view: GridView<RowRecord>,
+  setHidden: (hidden: readonly string[]) => void,
+): boolean {
+  if (
+    next.viewOptions?.['hiddenColumns'] ===
+    previous.viewOptions?.['hiddenColumns']
+  ) {
+    return false;
+  }
+  const hidden = hiddenColumnsFrom(next.viewOptions);
+  view.setHiddenColumns(hidden);
+  setHidden(hidden);
+  return true;
+}
+
 class VueGridController {
   readonly #host: HTMLElement;
   readonly #slots: Slots;
@@ -172,6 +248,7 @@ class VueGridController {
     this.#slots = slots;
     this.#emit = emit;
     this.#columns = normalizeColumnModel(decorateColumns(props.columns, slots));
+    this.#hidden = hiddenColumnsFrom(props.viewOptions);
     this.#rows = props.rows;
     this.#keyOf = keyResolver(props.keyExpr);
     this.#mount();
@@ -311,30 +388,31 @@ class VueGridController {
   update(props: VueDataGridProps): void {
     const view = this.#view;
     if (!view) return;
-    if (props.columns !== this.#props.columns) {
-      this.#columns = normalizeColumnModel(
-        decorateColumns(props.columns, this.#slots),
-      );
-      view.setColumns(this.#columns);
+    if (
+      syncHiddenColumns(props, this.#props, view, (hidden) => {
+        this.#hidden = hidden;
+      })
+    ) {
       this.#renderer?.setColumns(this.#rendererColumns());
     }
-    if (props.rows !== this.#rows) {
-      this.#rows = props.rows;
-      this.#renderer?.setRows(this.#rows);
-      view.setRowCount(this.#rows.length);
-    }
-    if (props.sortBy) view.setSorting(props.sortBy);
-    if (props.selectedKeys) {
-      view.setSelection(props.selectedKeys);
-      this.#renderer?.setRows(this.#rows);
-    }
-    view.setPaging({
-      pageIndex: props.pageIndex ?? 0,
-      pageSize: props.pageSize ?? 20,
-      totalCount: props.totalCount ?? this.#rows.length,
-      itemCount: this.#rows.length,
-    });
     const previous = this.#props;
+    syncGridUpdate({
+      next: props,
+      previous,
+      rows: this.#rows,
+      slots: this.#slots,
+      view,
+      renderer: this.#renderer,
+      setColumns: (columns) => {
+        this.#columns = columns;
+        view.setColumns(columns);
+        this.#renderer?.setColumns(this.#rendererColumns());
+      },
+      setRows: (rows) => {
+        this.#rows = rows;
+        this.#renderer?.setRows(rows);
+      },
+    });
     this.#props = { ...props };
     syncLocale(props.locale, previous.locale, this.#renderer);
     syncStatus(props.status, previous.status, () => this.#applyStatus());
@@ -356,20 +434,14 @@ export const DataGrid = defineComponent({
       required: true,
     },
     rows: { type: Array as PropType<readonly RowRecord[]>, required: true },
-    keyExpr: {
-      type: [String, Function] as PropType<string | ((row: RowRecord) => Key)>,
-      default: undefined,
-    },
+    keyExpr: [String, Function] as PropType<string | ((row: RowRecord) => Key)>,
     rowHeight: { type: Number, default: undefined },
     pageIndex: { type: Number, default: undefined },
     pageSize: { type: Number, default: undefined },
     totalCount: { type: Number, default: undefined },
-    sortBy: {
-      type: Array as PropType<readonly SortDescriptor[]>,
-      default: undefined,
-    },
+    sortBy: Array as PropType<readonly SortDescriptor[]>,
     selectionMode: {
-      type: String as PropType<'none' | 'single' | 'multiple'>,
+      type: String as PropType<SelectionModeProp>,
       default: undefined,
     },
     selectedKeys: {
@@ -401,12 +473,7 @@ export const DataGrid = defineComponent({
     },
     onGroupToggle: { type: Function, default: undefined },
     locale: { type: String, default: undefined },
-    status: {
-      type: String as PropType<
-        'loading' | 'empty' | 'no-data' | 'error' | null
-      >,
-      default: undefined,
-    },
+    status: { type: String as PropType<GridStatusProp>, default: undefined },
     statusMessage: { type: String, default: undefined },
   },
   emits: [
@@ -436,6 +503,8 @@ export const DataGrid = defineComponent({
       controller?.dispose();
       controller = null;
     });
+    const updateController = (): void =>
+      controller?.update(props as VueDataGridProps);
     watch(
       () => [
         props.columns,
@@ -445,8 +514,9 @@ export const DataGrid = defineComponent({
         props.pageSize,
         props.totalCount,
         props.selectedKeys,
+        props.viewOptions,
       ],
-      () => controller?.update(props as VueDataGridProps),
+      updateController,
     );
 
     return () =>

@@ -40,6 +40,17 @@ export function isBrowserEnvironment(): boolean {
   return typeof document !== 'undefined';
 }
 
+function hiddenColumnsFrom(
+  viewOptions: Readonly<Record<string, unknown>> | undefined,
+): readonly string[] {
+  const hidden = viewOptions?.['hiddenColumns'];
+  return Array.isArray(hidden)
+    ? hidden.filter(
+        (columnId): columnId is string => typeof columnId === 'string',
+      )
+    : [];
+}
+
 function keyResolver(
   keyExpr: string | ((row: RowRecord) => Key) | undefined,
 ): (row: RowRecord) => Key {
@@ -109,6 +120,62 @@ function syncStatus(
   if (next !== previous) apply();
 }
 
+interface GridUpdateContext {
+  readonly inputs: GridInputs;
+  readonly previous: GridInputs;
+  readonly view: GridView<RowRecord>;
+  readonly renderer: RowRenderer<RowRecord> | undefined;
+  readonly setColumns: (columns: readonly ColumnState<RowRecord>[]) => void;
+  readonly setRows: (rows: readonly RowRecord[]) => void;
+}
+
+function syncGridUpdate({
+  inputs,
+  previous,
+  view,
+  renderer,
+  setColumns,
+  setRows,
+}: GridUpdateContext): void {
+  const columnsChanged = inputs.columns !== previous.columns;
+  if (columnsChanged) setColumns(normalizeColumnModel(inputs.columns));
+  if (inputs.rows !== previous.rows) {
+    setRows(inputs.rows);
+    view.setRowCount(inputs.rows.length);
+  } else if (columnsChanged) {
+    renderer?.setRows(inputs.rows);
+  }
+  if (inputs.sortBy) view.setSorting(inputs.sortBy);
+  if (inputs.selectedKeys) {
+    view.setSelection(inputs.selectedKeys);
+    renderer?.setRows(inputs.rows);
+  }
+  view.setPaging({
+    pageIndex: inputs.pageIndex ?? 0,
+    pageSize: inputs.pageSize ?? 20,
+    totalCount: inputs.totalCount ?? inputs.rows.length,
+    itemCount: inputs.rows.length,
+  });
+}
+
+function syncHiddenColumns(
+  inputs: GridInputs,
+  previous: GridInputs,
+  view: GridView<RowRecord>,
+  setHidden: (hidden: readonly string[]) => void,
+): boolean {
+  if (
+    inputs.viewOptions?.['hiddenColumns'] ===
+    previous.viewOptions?.['hiddenColumns']
+  ) {
+    return false;
+  }
+  const hidden = hiddenColumnsFrom(inputs.viewOptions);
+  view.setHiddenColumns(hidden);
+  setHidden(hidden);
+  return true;
+}
+
 class AngularGridController {
   readonly #host: HTMLElement;
   #inputs: GridInputs;
@@ -126,6 +193,7 @@ class AngularGridController {
     this.#inputs = inputs;
     this.#emit = emit;
     this.#columns = normalizeColumnModel(inputs.columns);
+    this.#hidden = hiddenColumnsFrom(inputs.viewOptions);
     this.#rows = inputs.rows;
     this.#keyOf = keyResolver(inputs.keyExpr);
     this.#mount();
@@ -257,28 +325,29 @@ class AngularGridController {
   update(inputs: GridInputs): void {
     const view = this.#view;
     if (!view) return;
-    if (inputs.columns !== this.#inputs.columns) {
-      this.#columns = normalizeColumnModel(inputs.columns);
-      view.setColumns(this.#columns);
+    const previous = this.#inputs;
+    if (
+      syncHiddenColumns(inputs, previous, view, (hidden) => {
+        this.#hidden = hidden;
+      })
+    ) {
       this.#renderer?.setColumns(this.#rendererColumns());
     }
-    if (inputs.rows !== this.#rows) {
-      this.#rows = inputs.rows;
-      this.#renderer?.setRows(this.#rows);
-      view.setRowCount(this.#rows.length);
-    }
-    if (inputs.sortBy) view.setSorting(inputs.sortBy);
-    if (inputs.selectedKeys) {
-      view.setSelection(inputs.selectedKeys);
-      this.#renderer?.setRows(this.#rows);
-    }
-    view.setPaging({
-      pageIndex: inputs.pageIndex ?? 0,
-      pageSize: inputs.pageSize ?? 20,
-      totalCount: inputs.totalCount ?? this.#rows.length,
-      itemCount: this.#rows.length,
+    syncGridUpdate({
+      inputs,
+      previous,
+      view,
+      renderer: this.#renderer,
+      setColumns: (columns) => {
+        this.#columns = columns;
+        view.setColumns(columns);
+        this.#renderer?.setColumns(this.#rendererColumns());
+      },
+      setRows: (rows) => {
+        this.#rows = rows;
+        this.#renderer?.setRows(rows);
+      },
     });
-    const previous = this.#inputs;
     this.#inputs = inputs;
     syncLocale(inputs.locale, previous.locale, this.#renderer);
     syncStatus(inputs.status, previous.status, () => this.#applyStatus());
