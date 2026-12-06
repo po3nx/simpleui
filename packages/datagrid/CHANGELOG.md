@@ -1,5 +1,42 @@
 # @simpleuijs/datagrid
 
+## 1.1.0
+
+### Patch Changes
+
+- 17bb43c: - Band header ikut menyesuaikan lebar saat kolom daun di-resize (drag maupun
+  keyboard), bukan hanya saat header dirender ulang.
+  - Popup column chooser tidak lagi tertutup header sticky: token baru
+    `--sui-z-popover` (1200) berada di atas `--sui-z-sticky` (1100).
+- fbc54a0: Band header tidak lagi hilang saat kolom seleksi aktif (atau saat ada kolom
+  non-band di level atas): sel penyeimbang dibuat untuk kolom tanpa children
+  sehingga band tetap sejajar dengan kolom di bawahnya. Layout campuran
+  band + kolom biasa kini juga merender band, bukan membatalkan seluruh baris.
+- 9325b90: Derivasi kolom view kini terpusat di satu fungsi murni
+  (`model/column-view.ts`): kolom seleksi selalu paling depan dan kolom
+  tersembunyi dikecualikan, dipakai bersama oleh grid view dan column chooser.
+  Header tidak lagi jatuh ke daftar kolom mentah saat belum pernah dirender; ia
+  memakai snapshot render atau provider kolom dari view, sehingga sorting setelah
+  `setColumns` memakai kolom terkini, termasuk kolom yang baru ditambahkan.
+- f9b9468: Sorting/filter/clear pada header tidak lagi memunculkan kembali kolom yang
+  disembunyikan lewat column chooser. Render internal header kini memakai daftar
+  kolom terakhir yang dirender (sudah tersaring) alih-alih daftar kolom saat
+  controller dibuat, sehingga judul kolom tetap sejajar dengan sel baris.
+- 0478e9a: Perbaikan filter null dan isolasi abort cache di core; header saat scroll
+  horizontal, key editor mengikuti `keyExpr`, dan latar opak kolom fixed di
+  DataGrid; `viewOptions.hiddenColumns` kini dihormati keempat adapter sejak
+  render pertama; cube builder sparse dengan subtotal dan grand total (PV-005).
+- f5066ec: Sinkronkan konstanta `VERSION`/`*_VERSION` dengan rilis stabil `1.0.0` dan
+  perbarui API report.
+- f29c791: Ganti scope npm dari `@simpleui/*` ke `@simpleuijs/*` karena organisasi
+  `simpleui` sudah dipakai; semua impor, dokumentasi, contoh, dan paket
+  diselaraskan.
+- Updated dependencies [0478e9a]
+- Updated dependencies [f5066ec]
+- Updated dependencies [a4d5687]
+- Updated dependencies [f29c791]
+  - @simpleuijs/core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

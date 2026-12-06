@@ -1,5 +1,18 @@
 # @simpleuijs/testing
 
+## 1.1.0
+
+### Patch Changes
+
+- f29c791: Ganti scope npm dari `@simpleui/*` ke `@simpleuijs/*` karena organisasi
+  `simpleui` sudah dipakai; semua impor, dokumentasi, contoh, dan paket
+  diselaraskan.
+- Updated dependencies [0478e9a]
+- Updated dependencies [f5066ec]
+- Updated dependencies [a4d5687]
+- Updated dependencies [f29c791]
+  - @simpleuijs/core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

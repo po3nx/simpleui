@@ -1,5 +1,21 @@
 # @simpleuijs/core
 
+## 1.1.0
+
+### Patch Changes
+
+- 0478e9a: Perbaikan filter null dan isolasi abort cache di core; header saat scroll
+  horizontal, key editor mengikuti `keyExpr`, dan latar opak kolom fixed di
+  DataGrid; `viewOptions.hiddenColumns` kini dihormati keempat adapter sejak
+  render pertama; cube builder sparse dengan subtotal dan grand total (PV-005).
+- f5066ec: Sinkronkan konstanta `VERSION`/`*_VERSION` dengan rilis stabil `1.0.0` dan
+  perbarui API report.
+- a4d5687: Catat rilis stabil 1.0.0: API report final, workflow Release/CDN, dan smoke
+  test empat adapter.
+- f29c791: Ganti scope npm dari `@simpleui/*` ke `@simpleuijs/*` karena organisasi
+  `simpleui` sudah dipakai; semua impor, dokumentasi, contoh, dan paket
+  diselaraskan.
+
 ## 1.0.0
 
 ### Major Changes
