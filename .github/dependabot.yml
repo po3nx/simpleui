@@ -31,6 +31,14 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+      # Angular 22.3.2 membuat playground Angular gagal mount
+      # (tests/e2e/playground.spec.ts:21, #host li = 0). Bisect lokal:
+      # Angular 22.3.0 + Playwright 1.65.2 lulus, Angular 22.3.2 gagal.
+      # Buka kembali setelah adapter/playground diperbaiki, atau otomatis
+      # terlepas saat 22.4 keluar.
+      - dependency-name: '@angular/*'
+        versions:
+          - '>=22.3.2 <22.4.0'
 
   - package-ecosystem: github-actions
     directory: '/'
