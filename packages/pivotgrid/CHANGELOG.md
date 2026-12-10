@@ -1,5 +1,43 @@
 # @simpleuijs/pivotgrid
 
+## 1.1.2
+
+### Patch Changes
+
+- 9b76a30: Tambah integrasi ekspansi/kolaps pada layout engine internal PV-008 bagian 2:
+  opsi `expandedRows`/`expandedColumns` menentukan grup yang terbuka, subtree
+  grup kolaps tidak muncul di `rows`/`columns`, subtotal tidak berganda, dan
+  span header dihitung ulang dengan `levelCount` mengikuti kedalaman yang tampil.
+  Bila opsi ekspansi tidak diberikan, perilakunya identik dengan bagian 1; belum
+  ada ekspor API publik baru.
+- 165067a: Tambah layout engine internal PV-008 bagian 1: tree baris/kolom, daftar
+  baris/kolom visible, span header (`rowSpan`/`colSpan`), serta grand total dan
+  subtotal dengan posisi yang dapat diatur. Belum ada ekspor API publik baru dan
+  integrasi expand/collapse menyusul pada bagian 2.
+- 7f701a6: Tambah windowing header internal PV-009 bagian 2:
+  `computePivotHeaderWindow(layout, window, options?)` memotong span header
+  (`rowSpan`/`colSpan`) ke window baris/kolom, memancarkan sel ber-anchor dengan
+  indeks absolut dan span terklip tanpa posisi `null` menggantung, membuang sel
+  yang seluruhnya di luar window, dan menghitung metadata sticky (`stickyTop`,
+  `stickyLeft`, corner). Modul ini belum diekspor dari entry point; belum ada API
+  publik baru.
+- 2dcaa47: Tambah matematika jendela virtual internal PV-009 bagian 1:
+  `computePivotWindow(layout, options)` menghitung rentang baris/kolom
+  `[start, end)` absolut beserta offset, total, jumlah logis, dan penanda
+  `hasMore*` dari posisi scroll, viewport, tinggi baris konstan, serta lebar kolom
+  konstan atau per kolom (prefix sum). Indeks tetap absolut meski ada overscan,
+  scroll dan viewport dijepit dengan aman, dan input tidak dimutasi. Modul ini
+  belum diekspor dari entry point; belum ada API publik baru.
+- aaca493: Perbaiki rilis `1.1.0`: `@simpleuijs/vanilla@1.1.0` tidak dapat diinstal karena
+  tarball-nya tidak tersedia di registry
+  (`https://registry.npmjs.org/@simpleuijs/vanilla/-/vanilla-1.1.0.tgz`
+  mengembalikan HTTP 404 `{"error":"Not found"}`). Versi `1.1.0` tidak dapat
+  diterbitkan ulang, sehingga seluruh 11 paket pada fixed group naik ke `1.1.1`
+  dan menerbitkan ulang konten yang sama. Publish dilakukan terpisah lewat tag
+  `v1.1.1`, bukan oleh PR ini.
+- Updated dependencies [aaca493]
+  - @simpleuijs/core@1.1.2
+
 ## 1.1.1
 
 ### Patch Changes
