@@ -3,7 +3,8 @@
  *
  * PV-002: tipe fields, data source, remote store, options, events, dan API.
  * PV-004: field model + sort/filter member. PV-005: cube builder sparse.
- * Renderer menyusul pada PV-010.
+ * PV-008/PV-009: layout engine dan jendela virtualisasi (dasar renderer).
+ * PV-010: renderer masih internal; modul view belum diekspor.
  */
 export const PIVOTGRID_VERSION = '1.1.2';
 
@@ -66,3 +67,31 @@ export {
   sortPivotMembers,
   type PivotSortOptions,
 } from './model/members.js';
+
+export {
+  buildPivotLayout,
+  type PivotHeaderCell,
+  type PivotHeaderGrid,
+  type PivotLayout,
+  type PivotLayoutAxis,
+  type PivotLayoutGrandTotals,
+  type PivotLayoutGrandTotalsPosition,
+  type PivotLayoutNode,
+  type PivotLayoutNodeKind,
+  type PivotLayoutOptions,
+} from './model/layout.js';
+export {
+  computePivotWindow,
+  PivotViewportError,
+  type PivotWindow,
+  type PivotWindowOptions,
+} from './model/viewport.js';
+export {
+  computePivotHeaderWindow,
+  type PivotHeaderAxisWindow,
+  type PivotHeaderWindow,
+  type PivotHeaderWindowCell,
+  type PivotHeaderWindowLevel,
+  type PivotHeaderWindowOptions,
+  type PivotStickyHeader,
+} from './model/header-window.js';

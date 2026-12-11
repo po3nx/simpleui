@@ -16,7 +16,7 @@ Versi: **1.1.2**
 | `@simpleuijs/core` | 1.1.2 | 151 |
 | `@simpleuijs/datagrid` | 1.1.2 | 273 |
 | `@simpleuijs/icons` | 1.1.2 | 2 |
-| `@simpleuijs/pivotgrid` | 1.1.2 | 48 |
+| `@simpleuijs/pivotgrid` | 1.1.2 | 69 |
 | `@simpleuijs/react` | 1.1.2 | 5 |
 | `@simpleuijs/testing` | 1.1.2 | 14 |
 | `@simpleuijs/vanilla` | 1.1.2 | 9 |
@@ -527,13 +527,14 @@ Versi: **1.1.2**
 
 ## @simpleuijs/pivotgrid
 
-48 simbol publik.
+69 simbol publik.
 
 ### class
 
 - `PivotCubeError`
 - `PivotFieldError`
 - `PivotPathError`
+- `PivotViewportError`
 
 ### const
 
@@ -547,6 +548,9 @@ Versi: **1.1.2**
 ### function
 
 - `buildPivotCube`
+- `buildPivotLayout`
+- `computePivotHeaderWindow`
+- `computePivotWindow`
 - `createPivotFieldModel`
 - `encodePivotPath`
 - `filterPivotMembers`
@@ -575,6 +579,16 @@ Versi: **1.1.2**
 - `PivotFormat`
 - `PivotGridApi`
 - `PivotGridOptions`
+- `PivotHeaderAxisWindow`
+- `PivotHeaderCell`
+- `PivotHeaderGrid`
+- `PivotHeaderWindow`
+- `PivotHeaderWindowCell`
+- `PivotHeaderWindowLevel`
+- `PivotHeaderWindowOptions`
+- `PivotLayout`
+- `PivotLayoutNode`
+- `PivotLayoutOptions`
 - `PivotLoadCell`
 - `PivotLoadOptions`
 - `PivotLoadResult`
@@ -582,7 +596,10 @@ Versi: **1.1.2**
 - `PivotState`
 - `PivotStateChangedEvent`
 - `PivotStateStoringOptions`
+- `PivotStickyHeader`
 - `PivotStore`
+- `PivotWindow`
+- `PivotWindowOptions`
 
 ### type
 
@@ -590,6 +607,10 @@ Versi: **1.1.2**
 - `PivotDataType`
 - `PivotErrorCode`
 - `PivotFieldArea`
+- `PivotLayoutAxis`
+- `PivotLayoutGrandTotals`
+- `PivotLayoutGrandTotalsPosition`
+- `PivotLayoutNodeKind`
 - `PivotSummaryType`
 
 ## @simpleuijs/react
