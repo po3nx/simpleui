@@ -77,6 +77,14 @@ export interface PivotWindowOptions {
   readonly overscanRows?: number;
   /** Kolom tambahan di luar viewport; default 2. */
   readonly overscanColumns?: number;
+  /**
+   * Ruang scroll tambahan (px) di akhir konten kolom, mis. lebar band header
+   * baris yang sticky menutupi tepi kiri. Tanpa tambahan ini kolom terakhir
+   * tidak akan pernah dapat digulir penuh ke dalam viewport. Default 0
+   * (perilaku lama). Hanya poros kolom; poros baris sudah memperhitungkan
+   * tinggi band header lewat `viewportHeight` yang diperkecil.
+   */
+  readonly columnScrollPadding?: number;
 }
 
 /**
@@ -233,6 +241,10 @@ function resolveWindow(
     'overscanColumns',
   );
   const metrics = resolveColumnWidths(columnCount, options);
+  const columnScrollPadding = nonNegativeOption(
+    options.columnScrollPadding ?? 0,
+    'columnScrollPadding',
+  );
   const totalHeight = rowCount * rowHeight;
   const scrollTop = clampScroll(
     options.scrollTop,
@@ -242,7 +254,7 @@ function resolveWindow(
   );
   const scrollLeft = clampScroll(
     options.scrollLeft,
-    metrics.totalWidth,
+    metrics.totalWidth + columnScrollPadding,
     viewportWidth,
     'scrollLeft',
   );

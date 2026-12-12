@@ -240,6 +240,31 @@ describe('computePivotWindow — posisi scroll', () => {
     expect(window.hasMoreColumnsBefore).toBe(true);
   });
 
+  it('columnScrollPadding menambah ruang scroll di akhir konten kolom', () => {
+    const layout = layoutOf(10, 10);
+
+    // Tanpa padding, scroll berlebih berhenti di total - viewport.
+    const tanpaPadding = computePivotWindow(
+      layout,
+      constantWidth({ viewportWidth: 250, scrollLeft: 9999 }),
+    );
+    expect(tanpaPadding.scrollLeft).toBe(750);
+
+    // Padding 120 px (band header baris sticky) memberi ruang 120 px lebih
+    // jauh supaya kolom terakhir dapat digulir penuh ke dalam area data.
+    const denganPadding = computePivotWindow(
+      layout,
+      constantWidth({
+        viewportWidth: 250,
+        scrollLeft: 9999,
+        columnScrollPadding: 120,
+      }),
+    );
+    expect(denganPadding.scrollLeft).toBe(870);
+    expect(denganPadding.totalWidth).toBe(1000);
+    expect(denganPadding.columnEnd).toBe(10);
+  });
+
   it('scroll pecahan 37,5 px membulatkan tepi window dengan benar', () => {
     const layout = layoutOf(10, 10);
     const window = computePivotWindow(

@@ -6,8 +6,12 @@ import {
 } from '@simpleuijs/core';
 import type { Scheduler } from '@simpleuijs/core';
 
+import { applySizeProperty } from './pivot-grid-attributes.js';
+import type { ResolvedPivotWindow } from './pivot-window.js';
+
 /**
- * Permukaan scroll renderer PivotGrid (PV-010 bagian 2b + 3a) — modul internal.
+ * Permukaan scroll renderer PivotGrid (PV-010 bagian 2b + 3a + 3b) — modul
+ * internal.
  *
  * Sejak bagian 3a renderer dapat menjadi PENGELOLA scrollport (mode
  * `managed`): root grid sendiri diberi `overflow: auto` + ukuran dari opsi
@@ -29,13 +33,16 @@ import type { Scheduler } from '@simpleuijs/core';
  *    scroll native. `overflow-*: clip` pada sumbu yang di-window mencegah
  *    baris/kolom overscan memperbesar area scroll (umpan balik yang membuat
  *    scrollbar tumbuh setiap frame).
- * 2. `.sui-pivot__spacer` — elemen kosong berukuran sisa konten
- *    (`totalHeight - layerHeight`, `totalWidth - layerWidth`). Layer + spacer
- *    bersama-sama membuat tinggi/lebar konten root persis `totalHeight` x
- *    `totalWidth`, sehingga scrollbar native mencerminkan ukuran sebenarnya
- *    walau hanya sedikit sel yang dirender. Pada mode `container`, root juga
- *    diberi lebar `totalWidth` saat poros kolom di-window; pada mode `managed`
- *    lebar itu milik spacer (root adalah scrollport, bukan konten).
+ * 2. `.sui-pivot__spacer` — elemen kosong berukuran sisa konten. Ukuran konten
+ *    yang harus dapat dicapai scrollbar adalah tinggi data + tinggi band
+ *    header kolom sticky (vertikal) dan lebar data + lebar band header baris
+ *    sticky (horizontal): band header menempati tepi scrollport, sehingga area
+ *    data yang terlihat lebih kecil dari scrollport. Tanpa tambahan itu baris
+ *    terakhir/kolom terakhir tidak pernah dapat digulir penuh ke viewport
+ *    (utang bagian 3a yang diperbaiki di 3b, karena navigasi keyboard wajib
+ *    memperlihatkan sel aktif). Penyusunan ukuran ada di `contentSize` dan
+ *    `spacerSize`; pada mode `container` root juga dikunci selebar konten,
+ *    pada mode `managed` lebar itu milik spacer (root adalah scrollport).
  *
  * Sumbu yang TIDAK di-window tidak dipin dan tidak diberi clip: isinya
  * dirender penuh dan digulir native oleh scroller. Ini menjaga aturan
@@ -142,6 +149,8 @@ const STICKY = 'sticky';
 export interface PivotScrollSurfaceOptions {
   readonly rowWindowed: boolean;
   readonly columnWindowed: boolean;
+  /** `true` bila root grid sendiri adalah scrollport (mode `managed`). */
+  readonly managedScroll: boolean;
   /** Tinggi viewport hasil resolusi; fallback bila scrollport belum terukur. */
   readonly viewportHeight: number;
   /** Lebar viewport hasil resolusi; fallback bila scrollport belum terukur. */
@@ -154,6 +163,10 @@ export interface PivotScrollSurfaceOptions {
   readonly totalHeight: number;
   /** Lebar total kolom; hanya berarti saat poros kolom di-window. */
   readonly totalWidth: number;
+  /** Tinggi band header kolom yang sticky menutupi tepi atas (px). */
+  readonly headerHeight: number;
+  /** Lebar band header baris yang sticky menutupi tepi kiri (px). */
+  readonly rowHeaderWidth: number;
 }
 
 /** Layer + spacer yang dipasang renderer di dalam root grid. */
@@ -167,13 +180,102 @@ function layerSize(measured: number, fallback: number): number {
   return measured > 0 ? measured : fallback;
 }
 
-/** Sisa ukuran konten yang tidak dicakup layer pada poros tersebut. */
-function spacerSize(windowed: boolean, total: number, layer: number): number {
-  return windowed ? Math.max(0, total - layer) : 0;
+/**
+ * Ukuran konten yang harus dapat dicapai scrollbar pada satu poros.
+ *
+ * Band header sticky menempati tepi scrollport, sehingga area data yang
+ * terlihat lebih kecil dari scrollport dan konten yang dapat digulir harus
+ * ditambah sebesar band itu: tanpa tambahan tersebut, baris terakhir/kolom
+ * terakhir tidak pernah dapat digulir penuh ke dalam viewport.
+ */
+function contentSize(
+  axis: 'row' | 'column',
+  options: PivotScrollSurfaceOptions,
+): number {
+  return axis === 'row'
+    ? options.headerHeight + options.totalHeight
+    : options.rowHeaderWidth + options.totalWidth;
+}
+
+/**
+ * Ukuran spacer (sisa konten di luar layer).
+ *
+ * Vertikal, layer dan spacer adalah blok yang bertumpuk sehingga tinggi konten
+ * = tinggi layer + spacer: spacer = sisa tinggi konten. Horizontal keduanya
+ * bertumpuk secara vertikal juga, jadi lebar konten = MAX(lebar layer, lebar
+ * spacer): pada mode `managed` spacer harus memuat seluruh lebar konten,
+ * sedangkan pada mode `container` root sudah dikunci selebar konten sehingga
+ * spacer cukup sisa lebarnya (perilaku 3a).
+ */
+function spacerSize(
+  axis: 'row' | 'column',
+  windowed: boolean,
+  options: PivotScrollSurfaceOptions,
+  layer: number,
+): number {
+  if (!windowed) return 0;
+  const content = contentSize(axis, options);
+  if (axis === 'row' || !options.managedScroll) {
+    return Math.max(0, content - layer);
+  }
+  return content;
 }
 
 function pixel(value: number): string {
   return `${value}px`;
+}
+
+/** Konteks memasang band ke permukaan scroll (atau langsung saat degradasi). */
+export interface PivotScrollSurfaceContext {
+  readonly resolved: ResolvedPivotWindow;
+  readonly bands: readonly HTMLElement[];
+  readonly managedScroll: boolean;
+  /** Lebar band header baris sticky yang menutupi tepi kiri (px). */
+  readonly rowHeaderWidth: number;
+}
+
+/**
+ * Pasang band: langsung sebagai anak root saat degradasi (tanpa window), atau
+ * lewat layer + spacer saat minimal satu poros di-window.
+ *
+ * Mode `managed`: root adalah scrollport, jadi lebarnya TIDAK boleh dikunci ke
+ * lebar konten (kalau dikunci, tidak ada yang dapat digulir); lebar konten
+ * dibuat layer + spacer. Mode `container`: root adalah konten di dalam scroller
+ * pemanggil, sehingga lebarnya dikunci selebar konten (data + band header baris
+ * yang sticky); tanpa itu kolom terakhir tidak dapat digulir penuh.
+ */
+export function applyScrollSurface(
+  element: HTMLElement,
+  context: PivotScrollSurfaceContext,
+): void {
+  const { resolved, bands, managedScroll, rowHeaderWidth } = context;
+  const { rowWindowed, columnWindowed, window } = resolved;
+  if (!managedScroll) {
+    applySizeProperty(
+      element,
+      'width',
+      columnWindowed ? rowHeaderWidth + window.totalWidth : undefined,
+    );
+  }
+  if (!rowWindowed && !columnWindowed) {
+    element.replaceChildren(...bands);
+    return;
+  }
+  const surface = createScrollSurface({
+    rowWindowed,
+    columnWindowed,
+    managedScroll,
+    viewportHeight: resolved.viewportHeight,
+    viewportWidth: resolved.viewportWidth,
+    scrollportHeight: resolved.scrollportHeight,
+    scrollportWidth: resolved.scrollportWidth,
+    totalHeight: window.totalHeight,
+    totalWidth: window.totalWidth,
+    headerHeight: resolved.headerHeight,
+    rowHeaderWidth,
+  });
+  surface.layer.append(...bands);
+  element.replaceChildren(surface.layer, surface.spacer);
 }
 
 /**
@@ -212,12 +314,12 @@ export function createScrollSurface(
   setStyle(
     spacer,
     'height',
-    pixel(spacerSize(options.rowWindowed, options.totalHeight, layerHeight)),
+    pixel(spacerSize('row', options.rowWindowed, options, layerHeight)),
   );
   setStyle(
     spacer,
     'width',
-    pixel(spacerSize(options.columnWindowed, options.totalWidth, layerWidth)),
+    pixel(spacerSize('column', options.columnWindowed, options, layerWidth)),
   );
   return { layer, spacer };
 }

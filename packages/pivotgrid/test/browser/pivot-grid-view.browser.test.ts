@@ -905,8 +905,10 @@ describe('PivotGridView — scroll native dan sticky (PV-010 2b)', () => {
   it('membuat tinggi/lebar konten mencerminkan total sebenarnya', async () => {
     const { container, view } = scrollView();
 
-    expect(container.scrollHeight).toBe(3200);
-    expect(container.scrollWidth).toBe(6000);
+    // Konten menyertakan band header sticky: tinggi data + tinggi header kolom
+    // (1 level x 24 px) dan lebar data + lebar header baris (1 level x 120 px).
+    expect(container.scrollHeight).toBe(3224);
+    expect(container.scrollWidth).toBe(6120);
 
     // Scrollbar harus dapat mencapai ujung konten walau DOM hanya berisi
     // sebagian kecil sel.
@@ -987,7 +989,8 @@ describe('PivotGridView — scroll native dan sticky (PV-010 2b)', () => {
     expect(view.element.getAttribute('data-pivot-row-end')).toBe('10');
     expect(bodyRows(view)).toHaveLength(10);
     expect(view.element.getAttribute('data-pivot-column-end')).toBe('3');
-    expect(container.scrollWidth).toBe(600);
+    // Lebar konten = data (6 x 100) + band header baris sticky (120).
+    expect(container.scrollWidth).toBe(720);
 
     const layer = view.element.querySelector<HTMLElement>(
       '.sui-pivot__viewport',
@@ -1001,7 +1004,8 @@ describe('PivotGridView — scroll native dan sticky (PV-010 2b)', () => {
     expect(layerStyle.left).toBe('0px');
     expect(layerStyle.top).toBe('auto');
     expect(layerStyle.overflowY).toBe('visible');
-    expect(getComputedStyle(spacer).width).toBe('350px');
+    // Spacer = sisa lebar konten setelah layer (720 - 250).
+    expect(getComputedStyle(spacer).width).toBe('470px');
 
     container.scrollLeft = 200;
     container.dispatchEvent(new Event('scroll'));

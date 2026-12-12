@@ -560,14 +560,24 @@ describe('PivotGridView — regresi permukaan scroll (PV-010 3a)', () => {
     expect(styleOf(layer).overflowY).toBe('clip');
     expect(styleOf(layer).overflowX).toBe('clip');
 
-    // Layer + spacer = tinggi konten sebenarnya.
+    // Layer + spacer = tinggi konten sebenarnya. Band header kolom sticky
+    // menempati tepi atas scrollport, jadi tinggi konten = tinggi data +
+    // tinggi band header (tanpa itu baris terakhir tidak dapat digulir penuh).
     const totalHeight = Number(
       root.style.getPropertyValue('--sui-pivot-total-height').replace('px', ''),
     );
-    expect(Number(spacer.style.height.replace('px', ''))).toBe(
-      totalHeight - root.clientHeight,
+    const headerRowHeight = Number(
+      root.style
+        .getPropertyValue('--sui-pivot-header-row-height')
+        .replace('px', ''),
     );
-    expect(root.scrollHeight).toBe(Math.max(totalHeight, root.clientHeight));
+    const headerHeight =
+      header.querySelectorAll('[role="row"]').length * headerRowHeight;
+    const contentHeight = totalHeight + headerHeight;
+    expect(Number(spacer.style.height.replace('px', ''))).toBe(
+      contentHeight - root.clientHeight,
+    );
+    expect(root.scrollHeight).toBe(Math.max(contentHeight, root.clientHeight));
   });
 
   it('degradasi container belum terukur tetap merender penuh tanpa layer', () => {
