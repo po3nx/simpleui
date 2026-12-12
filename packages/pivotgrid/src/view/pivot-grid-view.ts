@@ -9,6 +9,16 @@ import {
   type PivotRenderContext,
 } from './pivot-grid-render.js';
 import {
+  createPivotGridA11y,
+  createPivotGridKeyboard,
+  nextPivotGridInstanceId,
+  type PivotActiveCell,
+  type PivotGridA11y,
+  type PivotGridKeyboard,
+  type PivotGridNavigationGeometry,
+  type PivotScrollTarget,
+} from './pivot-grid-keyboard.js';
+import {
   applyScrollportMode,
   createScrollSync,
   resolveScrollMode,
@@ -18,7 +28,7 @@ import {
 } from './pivot-grid-scroll.js';
 
 /**
- * Renderer PivotGrid (PV-010 bagian 2a + 2b + 3a) — modul internal.
+ * Renderer PivotGrid (PV-010 bagian 2a + 2b + 3a + 3b) — modul internal.
  *
  * Membangun DOM dari `PivotLayout` + `PivotCube` dengan windowing baris/kolom
  * dan sinkronisasi scroll native:
@@ -54,6 +64,21 @@ import {
  * - Opsi `scrollTop`/`scrollLeft` tetap berlaku sebagai posisi programatik
  *   untuk menghitung window (dipakai tes dan adaptor nanti); listener hanya
  *   memperbarui opsi itu saat container benar-benar digulir.
+ *
+ * Navigasi keyboard + fokus (bagian 3b, rincian di `pivot-grid-keyboard.ts`):
+ * - Root grid adalah SATU-SATUNYA tab stop (`tabindex="0"`) dan fokus DOM tidak
+ *   pernah berpindah ke sel; sel aktif ditunjuk `aria-activedescendant` ke id
+ *   stabil `sui-pivot-{instance}-cell-r{baris}-c{kolom}` (indeks ARIA absolut).
+ *   Model ini dipilih karena window membangun ulang DOM setiap render: roving
+ *   `tabindex` pada sel bisa hilang bersama selnya.
+ * - `keydown` di root: panah satu sel, Home/End tepi baris, Ctrl/Cmd+Home/End
+ *   tepi grid, PageUp/PageDown satu viewport baris; semuanya dijepit di tepi
+ *   grid tanpa membungkus. Enter/Space tidak ditangani (milik PV-011).
+ * - Sel aktif dijaga terlihat: bila berada di luar area pandang, renderer
+ *   menggeser elemen scroll aktif (root mode `managed`, container mode 2b)
+ *   seperlunya plus margin, lalu membangun ulang window pada posisi itu.
+ * - Live region `role="status"` hanya diumumkan saat navigasi keyboard;
+ *   scroll biasa tidak mengubahnya.
  *
  * Aturan degradasi WAJIB (kompatibilitas bagian 1):
  * - Ukuran viewport diambil dari opsi `viewportHeight`/`viewportWidth`; bila
@@ -251,6 +276,9 @@ function mergeOptions<T>(
 
 class PivotGridViewImpl<T> implements PivotGridView<T> {
   readonly element: HTMLElement;
+  readonly #instanceId: number;
+  readonly #a11y: PivotGridA11y;
+  readonly #keyboard: PivotGridKeyboard;
   #scroll: PivotScrollSync | null = null;
   #scrollTarget: HTMLElement | null = null;
   #mode: PivotScrollMode;
@@ -258,15 +286,30 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   #destroyed = false;
   #rowWindowed = false;
   #columnWindowed = false;
+  /** Sel aktif (indeks data absolut); `null` sampai fokus/navigasi pertama. */
+  #active: PivotActiveCell | null = null;
+  /** Geometri navigasi dari render terakhir. */
+  #navigation: PivotGridNavigationGeometry | null = null;
 
   constructor(options: PivotGridViewOptions<T>) {
     this.#options = options;
+    this.#instanceId = nextPivotGridInstanceId();
     this.element = createElement('div', { className: 'sui-pivot__grid' });
     this.#mode = resolveScrollMode(options.container, options.managedScroll);
     // Root dipasang sebelum render agar ukuran scrollport (bila sudah ada)
     // terukur pada render pertama; container tanpa ukuran tetap jatuh ke
     // degradasi render-penuh.
     options.container.append(this.element);
+    // Bantuan + live region adalah saudara root (anak grid hanya row/rowgroup)
+    // dan hidup selama grid; `destroy()` membuangnya lagi.
+    this.#a11y = createPivotGridA11y(options.container, this.#instanceId);
+    this.#keyboard = createPivotGridKeyboard({
+      element: this.element,
+      getGeometry: () => this.#navigation,
+      getActive: () => this.#active,
+      commit: (cell, scroll) => this.#commit(cell, scroll),
+      announce: (message) => this.#a11y.announce(message),
+    });
     this.#render();
   }
 
@@ -289,6 +332,10 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    this.#keyboard.dispose();
+    this.#a11y.dispose();
+    this.#navigation = null;
+    this.#active = null;
     this.#disposeScroll();
     this.element.replaceChildren();
     this.element.remove();
@@ -347,6 +394,9 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     const context: PivotRenderContext = {
       scrollElement: this.#scrollElement(),
       managedScroll: this.#mode === 'managed',
+      instanceId: this.#instanceId,
+      activeCell: this.#active,
+      describedBy: this.#a11y.describedBy,
     };
     const result: PivotGridRenderResult = renderGrid(
       this.element,
@@ -355,11 +405,38 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     );
     this.#rowWindowed = result.rowWindowed;
     this.#columnWindowed = result.columnWindowed;
+    this.#navigation = result.navigation;
+    // Render menjepit sel aktif ke batas grid baru (layout bisa menyusut lewat
+    // `update()`), jadi simpan nilai efektifnya.
+    this.#active = result.activeCell;
     if (this.#rowWindowed || this.#columnWindowed) {
       this.#ensureScrollSync().attach();
     } else {
       this.#scroll?.detach();
     }
+  }
+
+  /**
+   * Terapkan sel aktif + target scroll dari navigasi keyboard, lalu render.
+   *
+   * Posisi scroll dibaca kembali dari elemen scroll aktif karena browser yang
+   * menjepit ke batas konten sebenarnya (mis. scrollbar memakan ruang);
+   * opsi `scrollTop`/`scrollLeft` disimpan dari nilai nyata itu agar window
+   * berikutnya konsisten. Event `scroll` yang menyusul membaca posisi yang sama
+   * sehingga tidak memicu render tambahan.
+   */
+  #commit(cell: PivotActiveCell, scroll: PivotScrollTarget): void {
+    if (this.#destroyed) return;
+    const scroller = this.#scrollElement();
+    scroller.scrollTop = scroll.top;
+    scroller.scrollLeft = scroll.left;
+    this.#active = cell;
+    this.#options = {
+      ...this.#options,
+      scrollTop: scroller.scrollTop,
+      scrollLeft: scroller.scrollLeft,
+    };
+    this.#render();
   }
 }
 

@@ -1,4 +1,4 @@
-/* PivotGrid renderer (PV-010 bagian 3a). Semua warna/ukuran dari token tema. */
+/* PivotGrid renderer (PV-010 bagian 3a + 3b). Semua warna/ukuran dari token tema. */
 
 .sui-pivot__grid {
   position: relative;
@@ -12,6 +12,26 @@
   font-family: var(--sui-font-family-base);
   font-size: var(--sui-font-size-md);
   line-height: var(--sui-line-height-normal);
+}
+
+/*
+ * Fokus keyboard (bagian 3b): root grid adalah satu-satunya tab stop, jadi
+ * cincin fokus tampil di root dan memakai token `--sui-focus-ring-*` (bukan
+ * warna hardcode). Tidak ada `outline: none` tanpa pengganti.
+ */
+.sui-pivot__grid:focus-visible {
+  outline: var(--sui-focus-ring-width) solid var(--sui-focus-ring-color);
+  outline-offset: var(--sui-focus-ring-offset);
+}
+
+/*
+ * Sel aktif yang ditunjuk `aria-activedescendant`. Offset negatif menahan
+ * cincin di dalam sel agar tidak terpotong `overflow: hidden` sel tetangga dan
+ * `overflow: clip` layer viewport.
+ */
+.sui-pivot__cell[data-pivot-active='true'] {
+  outline: var(--sui-focus-ring-width) solid var(--sui-focus-ring-color);
+  outline-offset: calc(-1 * var(--sui-focus-ring-offset));
 }
 
 /*

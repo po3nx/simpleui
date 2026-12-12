@@ -57,6 +57,13 @@ export interface PivotWindowInput {
    * `headerRowHeight`. Dipakai untuk mengoreksi tinggi viewport body.
    */
   readonly columnHeaderHeight?: number | undefined;
+  /**
+   * Lebar total band header baris (px) yang sticky menutupi tepi kiri
+   * scrollport. Renderer mengisinya dari `rowHeaderWidth`, atau jumlah level
+   * header x `headerColumnWidth`. Dipakai sebagai ruang scroll tambahan poros
+   * kolom agar kolom terakhir dapat digulir penuh ke dalam area data.
+   */
+  readonly rowHeaderWidth?: number | undefined;
   readonly overscanRows?: number | undefined;
   readonly overscanColumns?: number | undefined;
   readonly scrollTop?: number | undefined;
@@ -206,6 +213,9 @@ export function resolvePivotWindow(
     ...metrics.options,
     overscanRows: options.overscanRows ?? DEFAULT_OVERSCAN,
     overscanColumns: options.overscanColumns ?? DEFAULT_OVERSCAN,
+    // Kolom terakhir baru dapat digulir penuh bila ruang scroll menyertakan
+    // lebar band header baris yang sticky menutupi tepi kiri.
+    columnScrollPadding: Math.max(0, options.rowHeaderWidth ?? 0),
   } satisfies PivotWindowOptions);
   return {
     window,
