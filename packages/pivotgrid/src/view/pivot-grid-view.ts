@@ -3,15 +3,22 @@ import { createElement } from '@simpleuijs/core';
 import type { PivotCube } from '../data/cube.js';
 import type { PivotLayout, PivotLayoutOptions } from '../model/layout.js';
 
-import { renderGrid, type PivotGridRenderResult } from './pivot-grid-render.js';
 import {
+  renderGrid,
+  type PivotGridRenderResult,
+  type PivotRenderContext,
+} from './pivot-grid-render.js';
+import {
+  applyScrollportMode,
   createScrollSync,
+  resolveScrollMode,
+  type PivotScrollMode,
   type PivotScrollPosition,
   type PivotScrollSync,
 } from './pivot-grid-scroll.js';
 
 /**
- * Renderer PivotGrid (PV-010 bagian 2a + 2b) — modul internal.
+ * Renderer PivotGrid (PV-010 bagian 2a + 2b + 3a) — modul internal.
  *
  * Membangun DOM dari `PivotLayout` + `PivotCube` dengan windowing baris/kolom
  * dan sinkronisasi scroll native:
@@ -26,10 +33,16 @@ import {
  *   `computePivotHeaderWindow` (PV-009 bagian 2) sehingga span yang
  *   menyeberang tepi window diklip, bukan dipotong asal.
  *
- * Sinkronisasi scroll (bagian 2b):
- * - Elemen scroll adalah CONTAINER yang diberikan pemanggil. Renderer tidak
- *   membuat scroller sendiri dan tidak memasang `overflow` di container;
- *   pemanggil/tema memberi ukuran terbatas + `overflow: auto`.
+ * Sinkronisasi scroll (bagian 2b, diperluas 3a):
+ * - Renderer mendukung dua mode scroll. Mode `managed` (default bila container
+ *   pemanggil tidak punya overflow sendiri): root grid menjadi scrollport
+ *   dengan `overflow: auto` dan ukuran dari opsi `height`/`width` (atau CSS
+ *   variable `--sui-pivot-height`/`--sui-pivot-width` milik tema), sehingga
+ *   pemanggil tidak wajib menyetel `overflow` sendiri. Mode `container`
+ *   (kompatibilitas 2b): bila container sudah punya `overflow: auto/scroll`,
+ *   container itulah elemen scroll dan renderer tidak menambah scroller kedua
+ *   (tidak ada scrollbar dobel). Opsi `managedScroll` memaksa salah satu mode
+ *   bila deteksi otomatis tidak diinginkan.
  * - Listener `scroll` dipasang sekali pada container, pasif, dan hanya aktif
  *   bila minimal satu poros memakai window. Event digabung satu render per
  *   frame (`requestAnimationFrame` lewat scheduler core); callback membaca
@@ -121,6 +134,22 @@ export interface PivotGridViewOptions<T = unknown> {
   readonly viewportHeight?: number | undefined;
   /** Lebar viewport kolom (px); default ukuran container, 0 = render semua. */
   readonly viewportWidth?: number | undefined;
+  /**
+   * Tinggi scrollport milik renderer (px), hanya mode `managed`. Bila tidak
+   * diberikan, stylesheet memakai `--sui-pivot-height` (default `auto`).
+   */
+  readonly height?: number | undefined;
+  /**
+   * Lebar scrollport milik renderer (px), hanya mode `managed`. Bila tidak
+   * diberikan, stylesheet memakai `--sui-pivot-width` (default `auto`).
+   */
+  readonly width?: number | undefined;
+  /**
+   * Paksa mode scroll: `true` = renderer membuat scrollport sendiri, `false` =
+   * container pemanggil yang menggulir. Default (tidak diisi) mendeteksi
+   * container yang sudah punya `overflow: auto/scroll`.
+   */
+  readonly managedScroll?: boolean | undefined;
   /** Baris overscan di luar viewport; default 2. */
   readonly overscanRows?: number | undefined;
   /** Kolom overscan di luar viewport; default 2. */
@@ -205,6 +234,9 @@ function mergeOptions<T>(
     columnWidths: widthSource ? next.columnWidths : current.columnWidths,
     viewportHeight: mergeField(next.viewportHeight, current.viewportHeight),
     viewportWidth: mergeField(next.viewportWidth, current.viewportWidth),
+    height: mergeField(next.height, current.height),
+    width: mergeField(next.width, current.width),
+    managedScroll: mergeField(next.managedScroll, current.managedScroll),
     overscanRows: mergeField(next.overscanRows, current.overscanRows),
     overscanColumns: mergeField(next.overscanColumns, current.overscanColumns),
     scrollTop: mergeField(next.scrollTop, current.scrollTop),
@@ -219,7 +251,9 @@ function mergeOptions<T>(
 
 class PivotGridViewImpl<T> implements PivotGridView<T> {
   readonly element: HTMLElement;
-  readonly #scroll: PivotScrollSync;
+  #scroll: PivotScrollSync | null = null;
+  #scrollTarget: HTMLElement | null = null;
+  #mode: PivotScrollMode;
   #options: PivotGridViewOptions<T>;
   #destroyed = false;
   #rowWindowed = false;
@@ -228,11 +262,8 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   constructor(options: PivotGridViewOptions<T>) {
     this.#options = options;
     this.element = createElement('div', { className: 'sui-pivot__grid' });
-    this.#scroll = createScrollSync({
-      container: options.container,
-      onScroll: (position) => this.#applyScroll(position),
-    });
-    // Root dipasang sebelum render agar ukuran container (bila sudah ada)
+    this.#mode = resolveScrollMode(options.container, options.managedScroll);
+    // Root dipasang sebelum render agar ukuran scrollport (bila sudah ada)
     // terukur pada render pertama; container tanpa ukuran tetap jatuh ke
     // degradasi render-penuh.
     options.container.append(this.element);
@@ -242,15 +273,51 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   update(options?: PivotGridViewUpdateOptions<T>): void {
     if (this.#destroyed) return;
     this.#options = mergeOptions(this.#options, options);
+    // Opsi `managedScroll` boleh berubah saat update; ganti target listener
+    // dan buang sinkronisasi lama supaya tidak ada listener menggantung.
+    const mode = resolveScrollMode(
+      this.#options.container,
+      this.#options.managedScroll,
+    );
+    if (mode !== this.#mode) {
+      this.#mode = mode;
+      this.#disposeScroll();
+    }
     this.#render();
   }
 
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
-    this.#scroll.dispose();
+    this.#disposeScroll();
     this.element.replaceChildren();
     this.element.remove();
+  }
+
+  /** Elemen scroll aktif: root pada mode `managed`, container pada 2b. */
+  #scrollElement(): HTMLElement {
+    return this.#mode === 'managed' ? this.element : this.#options.container;
+  }
+
+  #disposeScroll(): void {
+    this.#scroll?.dispose();
+    this.#scroll = null;
+    this.#scrollTarget = null;
+  }
+
+  /** Sinkronisasi scroll untuk target aktif; dibuat ulang bila target ganti. */
+  #ensureScrollSync(): PivotScrollSync {
+    const target = this.#scrollElement();
+    if (this.#scroll !== null && this.#scrollTarget === target) {
+      return this.#scroll;
+    }
+    this.#disposeScroll();
+    this.#scrollTarget = target;
+    this.#scroll = createScrollSync({
+      container: target,
+      onScroll: (position) => this.#applyScroll(position),
+    });
+    return this.#scroll;
   }
 
   /**
@@ -270,14 +337,29 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   }
 
   #render(): void {
+    // Mode + ukuran scrollport dipasang SEBELUM render supaya pengukuran
+    // pertama (mis. `height` eksplisit) sudah menjadi ukuran scrollport dan
+    // window tidak jatuh ke degradasi hanya karena urutan pengukuran.
+    applyScrollportMode(this.element, this.#mode, {
+      height: this.#options.height,
+      width: this.#options.width,
+    });
+    const context: PivotRenderContext = {
+      scrollElement: this.#scrollElement(),
+      managedScroll: this.#mode === 'managed',
+    };
     const result: PivotGridRenderResult = renderGrid(
       this.element,
       this.#options,
+      context,
     );
     this.#rowWindowed = result.rowWindowed;
     this.#columnWindowed = result.columnWindowed;
-    if (this.#rowWindowed || this.#columnWindowed) this.#scroll.attach();
-    else this.#scroll.detach();
+    if (this.#rowWindowed || this.#columnWindowed) {
+      this.#ensureScrollSync().attach();
+    } else {
+      this.#scroll?.detach();
+    }
   }
 }
 
