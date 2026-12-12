@@ -1,0 +1,140 @@
+import type { PivotLayout } from '../model/layout.js';
+import {
+  computePivotWindow,
+  type PivotWindow,
+  type PivotWindowOptions,
+} from '../model/viewport.js';
+
+/**
+ * Resolusi window renderer PivotGrid (PV-010 bagian 2a) — modul internal.
+ *
+ * Memisahkan keputusan "poros mana yang di-window" dari pembangunan DOM:
+ * - Ukuran viewport diambil dari opsi eksplisit, lalu `container.client*`.
+ *   Nilai 0 berarti belum terukur; poros itu dirender penuh (degradasi).
+ * - Poros kolom juga butuh metrik lebar (`columnWidth`/`columnWidths`). Tanpa
+ *   metrik, seluruh kolom dirender dan hanya poros baris yang dapat di-window.
+ *   `computePivotWindow` tetap dipanggil dengan lebar sintetis 1 px yang
+ *   mencakup semua kolom agar jalur body tetap satu implementasi.
+ * - Hasilnya selalu `PivotWindow` dengan indeks absolut dan batas eksklusif,
+ *   siap dipakai `computePivotHeaderWindow`.
+ *
+ * Modul ini tidak diekspor dari `src/index.ts`.
+ */
+
+/** Tinggi baris data default renderer (px). */
+export const DEFAULT_ROW_HEIGHT = 32;
+
+const DEFAULT_OVERSCAN = 2;
+
+/** Opsi geometri yang dibutuhkan untuk menghitung window renderer. */
+export interface PivotWindowInput {
+  readonly rowHeight?: number | undefined;
+  readonly columnWidth?: number | undefined;
+  readonly columnWidths?: readonly number[] | undefined;
+  readonly viewportHeight?: number | undefined;
+  readonly viewportWidth?: number | undefined;
+  readonly overscanRows?: number | undefined;
+  readonly overscanColumns?: number | undefined;
+  readonly scrollTop?: number | undefined;
+  readonly scrollLeft?: number | undefined;
+}
+
+/** Window body + apakah lebar kolom berasal dari pemanggil. */
+export interface ResolvedPivotWindow {
+  readonly window: PivotWindow;
+  readonly hasColumnMetrics: boolean;
+}
+
+interface ViewportSize {
+  readonly height: number;
+  readonly width: number;
+}
+
+interface ColumnMetricsInput {
+  /** Opsi lebar siap diteruskan ke `computePivotWindow`. */
+  readonly options: {
+    readonly columnWidth?: number;
+    readonly columnWidths?: readonly number[];
+  };
+  /** `true` bila pemanggil benar-benar memberi metrik lebar kolom. */
+  readonly hasMetrics: boolean;
+  /** Jumlah seluruh lebar kolom (px); hanya berarti bila `hasMetrics`. */
+  readonly totalWidth: number;
+}
+
+/** Ukuran viewport: opsi eksplisit, lalu ukuran container; 0 = belum terukur. */
+function resolveViewport(
+  container: HTMLElement,
+  options: PivotWindowInput,
+): ViewportSize {
+  const height = options.viewportHeight ?? container.clientHeight;
+  const width = options.viewportWidth ?? container.clientWidth;
+  return {
+    height: height > 0 ? height : 0,
+    width: width > 0 ? width : 0,
+  };
+}
+
+/** Validasi metrik lebar kolom; tanpa metrik pakai lebar sintetis 1 px. */
+function resolveColumnMetrics(
+  columnCount: number,
+  options: PivotWindowInput,
+): ColumnMetricsInput {
+  if (options.columnWidth === undefined && options.columnWidths === undefined) {
+    return { options: { columnWidth: 1 }, hasMetrics: false, totalWidth: 0 };
+  }
+  const totalWidth =
+    options.columnWidths === undefined
+      ? columnCount * (options.columnWidth as number)
+      : options.columnWidths.reduce((total, width) => total + width, 0);
+  return {
+    options: {
+      ...(options.columnWidth === undefined
+        ? {}
+        : { columnWidth: options.columnWidth }),
+      ...(options.columnWidths === undefined
+        ? {}
+        : { columnWidths: options.columnWidths }),
+    },
+    hasMetrics: true,
+    totalWidth,
+  };
+}
+
+/** Nilai poros: ukuran/scroll nyata saat aktif, atau nilai degradasi. */
+function axisValue(windowed: boolean, value: number, fallback: number): number {
+  return windowed ? value : fallback;
+}
+
+/**
+ * Hitung window body. Poros tanpa ukuran viewport atau tanpa metrik lebar
+ * jatuh ke mode "render semua" (degradasi), bukan window kosong.
+ */
+export function resolvePivotWindow(
+  layout: PivotLayout,
+  container: HTMLElement,
+  options: PivotWindowInput,
+): ResolvedPivotWindow {
+  const metrics = resolveColumnMetrics(layout.columns.length, options);
+  const viewport = resolveViewport(container, options);
+  const rowWindowed = layout.rows.length > 0 && viewport.height > 0;
+  const columnWindowed =
+    layout.columns.length > 0 && viewport.width > 0 && metrics.hasMetrics;
+  const rowHeight = options.rowHeight ?? DEFAULT_ROW_HEIGHT;
+  const totalHeight = layout.rows.length * rowHeight;
+  const window = computePivotWindow(layout, {
+    scrollTop: axisValue(rowWindowed, options.scrollTop ?? 0, 0),
+    scrollLeft: axisValue(columnWindowed, options.scrollLeft ?? 0, 0),
+    viewportHeight: axisValue(rowWindowed, viewport.height, totalHeight),
+    viewportWidth: axisValue(
+      columnWindowed,
+      viewport.width,
+      metrics.hasMetrics ? metrics.totalWidth : layout.columns.length,
+    ),
+    rowHeight,
+    ...metrics.options,
+    overscanRows: options.overscanRows ?? DEFAULT_OVERSCAN,
+    overscanColumns: options.overscanColumns ?? DEFAULT_OVERSCAN,
+  } satisfies PivotWindowOptions);
+  return { window, hasColumnMetrics: metrics.hasMetrics };
+}

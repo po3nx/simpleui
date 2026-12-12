@@ -56,6 +56,7 @@ export default defineConfig({
         process.env['BROWSER_COVERAGE'] === '1'
           ? [
               'packages/datagrid/src/view/**/*.ts',
+              'packages/pivotgrid/src/view/**/*.ts',
               'packages/adapter-react/src/grid.ts',
               'packages/adapter-vue/src/grid.ts',
               'packages/adapter-angular/src/grid.component.ts',
