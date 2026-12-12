@@ -706,10 +706,12 @@ describe('PivotGridView — windowing baris/kolom (PV-010 2a)', () => {
       columnWidth: 120,
     });
 
-    // 15 baris x 5 kolom, bukan 400.000 sel.
-    expect(bodyRows(view)).toHaveLength(15);
+    // Tinggi header kolom (1 level x 24 px) dikurangkan dari viewport 400:
+    // 376 / 32 = 11,75 -> 12 baris terlihat + overscan 2 = 14 baris, bukan
+    // 15 seperti saat tinggi header belum dikurangkan (utang PV-010 3a).
+    expect(bodyRows(view)).toHaveLength(14);
     expect(cells(view, 'header', 'columnheader')).toHaveLength(5);
-    expect(cells(view, 'body', 'gridcell')).toHaveLength(75);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(70);
     expect(view.element.getAttribute('aria-rowcount')).toBe('2001');
     expect(view.element.getAttribute('aria-colcount')).toBe('201');
     expect(
@@ -967,6 +969,9 @@ describe('PivotGridView — scroll native dan sticky (PV-010 2b)', () => {
     // Lebar viewport + metrik kolom tersedia, tetapi tinggi container belum
     // terukur: hanya poros kolom yang di-window, baris dirender penuh.
     const { layout, cube } = syntheticGrid(10, 6);
+    // `height: 0` mengunci tinggi scrollport tetap 0. Tanpa itu container yang
+    // menempel di body ikut terukur setelah render pertama, sehingga sumbu
+    // baris mulai memakai window dan tes tidak lagi menguji degradasi.
     const { container, view } = mountScrollable(
       cube,
       {
@@ -975,7 +980,7 @@ describe('PivotGridView — scroll native dan sticky (PV-010 2b)', () => {
         viewportWidth: 250,
         overscanColumns: 0,
       },
-      { width: 250 },
+      { width: 250, height: 0 },
     );
 
     expect(view.element.getAttribute('data-pivot-row-start')).toBe('0');

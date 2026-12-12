@@ -1,0 +1,131 @@
+/* PivotGrid renderer (PV-010 bagian 3a). Semua warna/ukuran dari token tema. */
+
+.sui-pivot__grid {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  min-inline-size: 0;
+  border: var(--sui-border-width) solid var(--sui-color-border-subtle);
+  border-radius: var(--sui-radius-md);
+  background: var(--sui-color-bg-surface);
+  color: var(--sui-color-text-primary);
+  font-family: var(--sui-font-family-base);
+  font-size: var(--sui-font-size-md);
+  line-height: var(--sui-line-height-normal);
+}
+
+/*
+ * Mode scroll milik renderer. Renderer hanya menambahkan kelas ini bila
+ * container pemanggil TIDAK punya overflow sendiri, sehingga tidak pernah ada
+ * dua scrollbar bersarang. `--sui-pivot-height`/`--sui-pivot-width` dapat
+ * diisi tema sebagai alternatif opsi `height`/`width`.
+ */
+.sui-pivot__grid--scrollport {
+  overflow: auto;
+  overscroll-behavior: contain;
+  block-size: var(--sui-pivot-height, auto);
+  inline-size: var(--sui-pivot-width, auto);
+}
+
+/* Band header kolom dan band body adalah tumpukan baris. */
+.sui-pivot__header[role='rowgroup'],
+.sui-pivot__body {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.sui-pivot__header[role='rowgroup'] {
+  background: var(--sui-color-bg-subtle);
+  border-block-end: var(--sui-border-width) solid var(--sui-color-border-strong);
+}
+
+.sui-pivot__row {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: 0;
+}
+
+/* Tinggi baris data mengikuti `rowHeight`; header mengikuti `headerRowHeight`. */
+.sui-pivot__body .sui-pivot__row {
+  block-size: var(--sui-pivot-row-height);
+}
+
+.sui-pivot__header[role='rowgroup'] .sui-pivot__row {
+  block-size: var(--sui-pivot-header-row-height);
+}
+
+/*
+ * Level header kolom kedua dan seterusnya digeser selebar band header baris
+ * agar sel header kolom tetap sejajar dengan sel data di bawahnya. Level
+ * pertama sudah memakai corner sebagai pengisi ruang itu.
+ */
+.sui-pivot__header[role='rowgroup'] .sui-pivot__row + .sui-pivot__row {
+  padding-inline-start: var(--sui-pivot-row-header-width, 0px);
+}
+
+.sui-pivot__corner {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  inline-size: var(--sui-pivot-row-header-width, auto);
+  background: var(--sui-color-bg-subtle);
+  border-block-end: var(--sui-border-width) solid var(--sui-color-border-strong);
+  border-inline-end: var(--sui-border-width) solid
+    var(--sui-color-border-strong);
+}
+
+/* Sel header dan sel data: kotak tetap dengan ellipsis. */
+.sui-pivot__header-cell,
+.sui-pivot__cell {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--sui-density-cell-padding);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-inline-end: var(--sui-border-width) solid
+    var(--sui-color-border-subtle);
+  border-block-end: var(--sui-border-width) solid var(--sui-color-border-subtle);
+}
+
+/* Header memakai latar opak agar tidak tembus konten yang digulir. */
+.sui-pivot__header-cell {
+  background: var(--sui-color-bg-subtle);
+  color: var(--sui-color-text-primary);
+  font-size: var(--sui-font-size-sm);
+  font-weight: var(--sui-font-weight-semibold);
+}
+
+.sui-pivot__cell {
+  background: var(--sui-color-bg-surface);
+  color: var(--sui-color-text-primary);
+  font-size: var(--sui-font-size-md);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lebar kolom: var root untuk `columnWidth`, var sel untuk `columnWidths`. */
+.sui-pivot__header-cell[role='columnheader'],
+.sui-pivot__cell[role='gridcell'] {
+  inline-size: var(--sui-pivot-column-width, auto);
+}
+
+/* Setiap level header baris selebar `headerColumnWidth`; sticky dari renderer. */
+.sui-pivot__header-cell[role='rowheader'] {
+  inline-size: var(--sui-pivot-header-column-width);
+  border-inline-end-color: var(--sui-color-border-strong);
+}
+
+/*
+ * Layer viewport dan spacer: ukuran/posisi sticky dipasang renderer (inline),
+ * di sini hanya latar agar permukaan scroll menyatu dengan tema.
+ */
+.sui-pivot__viewport {
+  background: var(--sui-color-bg-surface);
+}
+
+.sui-pivot__spacer {
+  position: relative;
+}

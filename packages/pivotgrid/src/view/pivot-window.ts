@@ -28,6 +28,14 @@ import {
  *   mentah dipakai layer sticky agar ruang geser sticky sama dengan jangkauan
  *   scroll native, termasuk saat scrollbar memakan ruang.
  *
+ * Bagian 3a memperbaiki utang tinggi header: band header kolom sticky menutupi
+ * bagian atas scrollport, sehingga tinggi baris yang benar-benar terlihat
+ * adalah `viewportHeight - columnHeaderHeight`. Window baris dihitung dari
+ * tinggi efektif itu (`bodyViewportHeight`), bukan dari tinggi scrollport
+ * mentah. Bila header lebih tinggi dari viewport, minimal satu baris tetap
+ * disisakan supaya window tidak pernah kosong. `viewportHeight` publik pada
+ * hasil tetap tinggi scrollport mentah karena layer sticky membutuhkannya.
+ *
  * Modul ini tidak diekspor dari `src/index.ts`.
  */
 
@@ -43,6 +51,12 @@ export interface PivotWindowInput {
   readonly columnWidths?: readonly number[] | undefined;
   readonly viewportHeight?: number | undefined;
   readonly viewportWidth?: number | undefined;
+  /**
+   * Tinggi total band header kolom (px) yang menutupi atas scrollport.
+   * Renderer mengisinya dari `columnHeaderHeight`, atau jumlah level header x
+   * `headerRowHeight`. Dipakai untuk mengoreksi tinggi viewport body.
+   */
+  readonly columnHeaderHeight?: number | undefined;
   readonly overscanRows?: number | undefined;
   readonly overscanColumns?: number | undefined;
   readonly scrollTop?: number | undefined;
@@ -68,6 +82,10 @@ export interface ResolvedPivotWindow {
   readonly viewportHeight: number;
   /** Lebar viewport hasil resolusi (px); 0 berarti belum terukur. */
   readonly viewportWidth: number;
+  /** Tinggi band header kolom yang dikurangkan dari viewport (px). */
+  readonly headerHeight: number;
+  /** Tinggi viewport body efektif setelah header (px); 0 = degradasi. */
+  readonly bodyViewportHeight: number;
   /** Tinggi scrollport nyata `container.clientHeight` (px); 0 belum terukur. */
   readonly scrollportHeight: number;
   /** Lebar scrollport nyata `container.clientWidth` (px); 0 belum terukur. */
@@ -136,6 +154,24 @@ function axisValue(windowed: boolean, value: number, fallback: number): number {
 }
 
 /**
+ * Tinggi body efektif: scrollport dikurangi band header kolom yang sticky
+ * menutupi bagian atas. Header yang lebih tinggi dari scrollport tetap
+ * menyisakan satu baris supaya window tidak kosong (dan sel pertama tidak
+ * hilang hanya karena viewport sangat pendek).
+ */
+function resolveBodyViewportHeight(
+  viewportHeight: number,
+  headerHeight: number,
+  rowHeight: number,
+): number {
+  // 0 berarti container belum terukur; poros baris memakai mode degradasi dan
+  // tinggi ini tidak dipakai.
+  if (viewportHeight <= 0) return 0;
+  const available = viewportHeight - headerHeight;
+  return available > 0 ? available : rowHeight;
+}
+
+/**
  * Hitung window body. Poros tanpa ukuran viewport atau tanpa metrik lebar
  * jatuh ke mode "render semua" (degradasi), bukan window kosong.
  */
@@ -150,11 +186,17 @@ export function resolvePivotWindow(
   const columnWindowed =
     layout.columns.length > 0 && viewport.width > 0 && metrics.hasMetrics;
   const rowHeight = options.rowHeight ?? DEFAULT_ROW_HEIGHT;
+  const headerHeight = Math.max(0, options.columnHeaderHeight ?? 0);
+  const bodyViewportHeight = resolveBodyViewportHeight(
+    viewport.height,
+    headerHeight,
+    rowHeight,
+  );
   const totalHeight = layout.rows.length * rowHeight;
   const window = computePivotWindow(layout, {
     scrollTop: axisValue(rowWindowed, options.scrollTop ?? 0, 0),
     scrollLeft: axisValue(columnWindowed, options.scrollLeft ?? 0, 0),
-    viewportHeight: axisValue(rowWindowed, viewport.height, totalHeight),
+    viewportHeight: axisValue(rowWindowed, bodyViewportHeight, totalHeight),
     viewportWidth: axisValue(
       columnWindowed,
       viewport.width,
@@ -172,6 +214,8 @@ export function resolvePivotWindow(
     columnWindowed,
     viewportHeight: viewport.height,
     viewportWidth: viewport.width,
+    headerHeight,
+    bodyViewportHeight,
     scrollportHeight: container.clientHeight,
     scrollportWidth: container.clientWidth,
   };

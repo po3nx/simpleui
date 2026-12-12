@@ -7,18 +7,23 @@ import {
 import type { Scheduler } from '@simpleuijs/core';
 
 /**
- * Permukaan scroll renderer PivotGrid (PV-010 bagian 2b) — modul internal.
+ * Permukaan scroll renderer PivotGrid (PV-010 bagian 2b + 3a) — modul internal.
  *
- * Elemen scroll yang dipakai adalah CONTAINER yang diberikan pemanggil, bukan
- * elemen buatan renderer. Renderer tidak pernah memasang `overflow` sendiri di
- * container: pemanggil (atau tema di PR berikutnya) yang memberi tinggi/lebar
- * terbatas + `overflow: auto`, sehingga scrollbar native tersedia. Renderer
- * hanya menambahkan dua elemen di dalam root grid:
+ * Sejak bagian 3a renderer dapat menjadi PENGELOLA scrollport (mode
+ * `managed`): root grid sendiri diberi `overflow: auto` + ukuran dari opsi
+ * `height`/`width`, sehingga pemanggil cukup menempelkan grid ke container
+ * biasa. Kompatibilitas 2b dipertahankan (mode `container`): bila container
+ * pemanggil sudah punya overflow sendiri (`auto`/`scroll`), renderer TIDAK
+ * memasang scroller kedua di dalamnya sehingga tidak pernah ada scrollbar
+ * ganda. Mode dipilih `resolveScrollMode` (deteksi otomatis atau opsi
+ * `managedScroll`) dan diterapkan `applyScrollportMode`.
+ *
+ * Renderer hanya menambahkan dua elemen di dalam root grid:
  *
  * 1. `.sui-pivot__viewport` — layer tipis berisi band header/body. Layer ini
  *    `position: sticky` pada poros yang di-window dengan ukuran sama dengan
  *    scrollport, jadi konten visual tetap berada di pelat viewport sementara
- *    container menggulir. Transform window (2a) lalu tetap berlaku apa adanya
+ *    scroller menggulir. Transform window (2a) lalu tetap berlaku apa adanya
  *    (`rowOffset - scrollTop`, `columnOffset - scrollLeft`) sehingga posisi
  *    layar sebuah entri tetap `offset - scroll`, tanpa pergeseran ganda dari
  *    scroll native. `overflow-*: clip` pada sumbu yang di-window mencegah
@@ -28,12 +33,12 @@ import type { Scheduler } from '@simpleuijs/core';
  *    (`totalHeight - layerHeight`, `totalWidth - layerWidth`). Layer + spacer
  *    bersama-sama membuat tinggi/lebar konten root persis `totalHeight` x
  *    `totalWidth`, sehingga scrollbar native mencerminkan ukuran sebenarnya
- *    walau hanya sedikit sel yang dirender. Root sendiri juga diberi lebar
- *    `totalWidth` oleh renderer saat poros kolom di-window; tinggi root
- *    mengikuti layer + spacer.
+ *    walau hanya sedikit sel yang dirender. Pada mode `container`, root juga
+ *    diberi lebar `totalWidth` saat poros kolom di-window; pada mode `managed`
+ *    lebar itu milik spacer (root adalah scrollport, bukan konten).
  *
  * Sumbu yang TIDAK di-window tidak dipin dan tidak diberi clip: isinya
- * dirender penuh dan digulir native oleh container. Ini menjaga aturan
+ * dirender penuh dan digulir native oleh scroller. Ini menjaga aturan
  * degradasi 2a: ukuran viewport 0 berarti render semua, bukan window kosong.
  *
  * Urutan z-index sticky (semua `position: sticky`):
@@ -42,17 +47,87 @@ import type { Scheduler } from '@simpleuijs/core';
  * - corner = 3 sehingga selalu di atas band header kolom DAN header baris.
  *
  * Koalesensi render: `createScrollSync` memasang satu listener `scroll`
- * pasif pada container dan memakai scheduler core (`requestAnimationFrame`)
- * sehingga banyak event dalam satu frame menghasilkan satu callback. Callback
- * membaca posisi scroll terbaru saat frame dijalankan, bukan saat event.
- * `detach()`/`dispose()` melepas listener dan membatalkan frame tertunda;
- * `attach()` idempoten sehingga `update()` tidak menggandakan listener.
+ * pasif pada elemen scroll aktif dan memakai scheduler core
+ * (`requestAnimationFrame`) sehingga banyak event dalam satu frame
+ * menghasilkan satu callback. Callback membaca posisi scroll terbaru saat
+ * frame dijalankan, bukan saat event. `detach()`/`dispose()` melepas listener
+ * dan membatalkan frame tertunda; `attach()` idempoten sehingga `update()`
+ * tidak menggandakan listener.
  */
 
 /** Kelas layer pelat viewport. */
 export const SCROLL_LAYER_CLASS = 'sui-pivot__viewport';
 /** Kelas spacer ukuran konten. */
 export const SCROLL_SPACER_CLASS = 'sui-pivot__spacer';
+/** Kelas root saat renderer menjadi pengelola scrollport (bagian 3a). */
+export const SCROLLPORT_CLASS = 'sui-pivot__grid--scrollport';
+
+/** Siapa yang mengatur `overflow` + ukuran area scroll. */
+export type PivotScrollMode = 'managed' | 'container';
+
+/** Overflow yang membuat container sendiri dapat digulir native. */
+function isCallerScrollable(overflow: string): boolean {
+  return overflow === 'auto' || overflow === 'scroll' || overflow === 'overlay';
+}
+
+/**
+ * Deteksi container yang sudah menyediakan scroll sendiri (mis. `overflow:
+ * auto` + tinggi terbatas dari pemanggil). Container seperti itu memakai mode
+ * `container`: renderer tidak boleh menambah scroller kedua di dalamnya.
+ */
+export function hasCallerScrollport(container: HTMLElement): boolean {
+  const style = getComputedStyle(container);
+  return (
+    isCallerScrollable(style.overflowY) || isCallerScrollable(style.overflowX)
+  );
+}
+
+/**
+ * Tentukan mode scroll. `managedScroll: true` memaksa renderer membuat
+ * scrollport sendiri, `false` memaksa container pemanggil, dan `undefined`
+ * memakai deteksi `hasCallerScrollport`.
+ */
+export function resolveScrollMode(
+  container: HTMLElement,
+  managedScroll?: boolean,
+): PivotScrollMode {
+  if (managedScroll === true) return 'managed';
+  if (managedScroll === false) return 'container';
+  return hasCallerScrollport(container) ? 'container' : 'managed';
+}
+
+/** Ukuran scrollport milik renderer; `undefined` = biarkan CSS/tema. */
+export interface PivotScrollportSize {
+  readonly height?: number | undefined;
+  readonly width?: number | undefined;
+}
+
+/**
+ * Pasang/lepas mode scroll pada root grid. Ukuran dari opsi `height`/`width`
+ * dipasang inline supaya perilaku tidak bergantung pada stylesheet; tanpa opsi,
+ * CSS memakai `--sui-pivot-height`/`--sui-pivot-width` sebagai alternatif.
+ * Mode `container` membersihkan seluruh jejak scroller renderer sehingga
+ * tidak ada scrollbar ganda.
+ */
+export function applyScrollportMode(
+  element: HTMLElement,
+  mode: PivotScrollMode,
+  size: PivotScrollportSize = {},
+): void {
+  if (mode === 'container') {
+    element.classList.remove(SCROLLPORT_CLASS);
+    element.style.removeProperty('overflow');
+    element.style.removeProperty('height');
+    element.style.removeProperty('width');
+    return;
+  }
+  element.classList.add(SCROLLPORT_CLASS);
+  element.style.overflow = 'auto';
+  if (size.height === undefined) element.style.removeProperty('height');
+  else element.style.height = `${size.height}px`;
+  if (size.width === undefined) element.style.removeProperty('width');
+  else element.style.width = `${size.width}px`;
+}
 
 /** z-index band header kolom (sticky atas). */
 export const STICKY_HEADER_Z_INDEX = 2;
@@ -188,7 +263,7 @@ export interface PivotScrollPosition {
 }
 
 export interface PivotScrollSyncOptions {
-  /** Container yang menjadi elemen scroll (diberikan pemanggil). */
+  /** Elemen scroll aktif: root (mode `managed`) atau container (mode 2b). */
   readonly container: HTMLElement;
   /** Dipanggil maksimal sekali per frame dengan posisi terbaru. */
   readonly onScroll: (position: PivotScrollPosition) => void;
