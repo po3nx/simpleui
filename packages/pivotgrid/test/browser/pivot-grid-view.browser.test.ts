@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { PivotField } from '../../src/api/types.js';
 import { buildPivotCube, type PivotCube } from '../../src/data/cube.js';
-import { buildPivotLayout } from '../../src/model/layout.js';
+import {
+  buildPivotLayout,
+  type PivotHeaderCell,
+  type PivotLayout,
+  type PivotLayoutAxis,
+  type PivotLayoutNode,
+} from '../../src/model/layout.js';
 import {
   createPivotGridView,
   type PivotGridView,
@@ -105,6 +111,86 @@ function rowSpanOf(element: HTMLElement): string | null {
 
 function colSpanOf(element: HTMLElement): string | null {
   return element.getAttribute('aria-colspan');
+}
+
+function syntheticNode(axis: PivotLayoutAxis, key: string): PivotLayoutNode {
+  return {
+    axis,
+    kind: 'member',
+    fieldId: axis === 'row' ? 'row' : 'column',
+    memberKey: key,
+    path: [key],
+    depth: 1,
+    children: [],
+  };
+}
+
+function syntheticHeaderCell(
+  axis: PivotLayoutAxis,
+  key: string,
+): PivotHeaderCell {
+  return {
+    kind: 'member',
+    fieldId: axis === 'row' ? 'row' : 'column',
+    memberKey: key,
+    path: [key],
+    depth: 1,
+    rowSpan: 1,
+    colSpan: 1,
+  };
+}
+
+/**
+ * Layout satu level + cube kosong untuk menguji geometri window tanpa
+ * membangun ratusan ribu sel cube. `getCell` selalu `undefined`, jadi teks sel
+ * data kosong; jumlah elemen DOM tetap dapat dihitung.
+ */
+function syntheticGrid(
+  rowCount: number,
+  columnCount: number,
+): { layout: PivotLayout; cube: PivotCube } {
+  const rows = Array.from({ length: rowCount }, (_, index) =>
+    syntheticNode('row', `R${index}`),
+  );
+  const columns = Array.from({ length: columnCount }, (_, index) =>
+    syntheticNode('column', `C${index}`),
+  );
+  const cube: PivotCube = {
+    cells: new Map(),
+    rowFields: [],
+    columnFields: [],
+    measures: [{ id: 'amount', caption: 'Nilai', area: 'data' }],
+    rowMembers: new Map(),
+    columnMembers: new Map(),
+    grandTotal: { rowPath: [], columnPath: [], values: {}, count: 0 },
+    getCell: () => undefined,
+  };
+  return {
+    cube,
+    layout: {
+      rowFieldCount: 1,
+      columnFieldCount: 1,
+      rowTree: rows,
+      columnTree: columns,
+      rows,
+      columns,
+      rowHeaders: {
+        levelCount: 1,
+        cells: [
+          rows.map((_, index) => syntheticHeaderCell('row', `R${index}`)),
+        ],
+      },
+      columnHeaders: {
+        levelCount: 1,
+        cells: [
+          columns.map((_, index) => syntheticHeaderCell('column', `C${index}`)),
+        ],
+      },
+      showGrandTotals: { row: false, column: false },
+      grandTotalsPosition: 'end',
+      showSubtotals: false,
+    },
+  };
 }
 
 afterEach(() => {
@@ -370,6 +456,326 @@ describe('PivotGridView — update dan destroy', () => {
 
     expect(() => view.destroy()).not.toThrow();
     expect(() => view.update({ cube })).not.toThrow();
+    expect(container.querySelectorAll('[role="grid"]')).toHaveLength(0);
+  });
+});
+
+describe('PivotGridView — windowing baris/kolom (PV-010 2a)', () => {
+  it('merender hanya ukuran window saat scroll di tengah', () => {
+    const { layout, cube } = syntheticGrid(100, 50);
+    const { view } = mount(cube, {
+      layout,
+      viewportHeight: 320,
+      viewportWidth: 600,
+      rowHeight: 32,
+      columnWidth: 120,
+      overscanRows: 2,
+      overscanColumns: 2,
+      scrollTop: 640,
+      scrollLeft: 1250,
+    });
+
+    // Baris: [20-2, 30+2) = [18, 32) = 14 baris.
+    // Kolom: [10-2, 16+2) = [8, 18) = 10 kolom.
+    expect(bodyRows(view)).toHaveLength(14);
+    expect(cells(view, 'header', 'columnheader')).toHaveLength(10);
+    expect(cells(view, 'body', 'rowheader')).toHaveLength(14);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(14 * 10);
+
+    expect(view.element.getAttribute('data-pivot-row-start')).toBe('18');
+    expect(view.element.getAttribute('data-pivot-row-end')).toBe('32');
+    expect(view.element.getAttribute('data-pivot-column-start')).toBe('8');
+    expect(view.element.getAttribute('data-pivot-column-end')).toBe('18');
+
+    // Offset absolut - posisi scroll = pergeseran visual entri pertama.
+    const body = group(view, 'body') as HTMLElement;
+    expect(body.style.transform).toBe('translateY(-64px)');
+    expect(cells(view, 'header', 'columnheader')[0]?.style.transform).toBe(
+      'translateX(-290px)',
+    );
+    expect(cells(view, 'body', 'gridcell')[0]?.style.transform).toBe(
+      'translateX(-290px)',
+    );
+
+    const style = view.element.style;
+    expect(style.getPropertyValue('--sui-pivot-row-offset')).toBe('576px');
+    expect(style.getPropertyValue('--sui-pivot-column-offset')).toBe('960px');
+    expect(style.getPropertyValue('--sui-pivot-total-height')).toBe('3200px');
+    expect(style.getPropertyValue('--sui-pivot-total-width')).toBe('6000px');
+  });
+
+  it('mempertahankan aria-rowcount/aria-colcount penuh saat window menyusut', () => {
+    const { layout, cube } = syntheticGrid(100, 50);
+    const { view } = mount(cube, {
+      layout,
+      viewportHeight: 320,
+      viewportWidth: 600,
+      rowHeight: 32,
+      columnWidth: 120,
+      scrollTop: 640,
+      scrollLeft: 1250,
+    });
+
+    expect(view.element.getAttribute('aria-rowcount')).toBe('101');
+    expect(view.element.getAttribute('aria-colcount')).toBe('51');
+    // Angka ARIA tidak boleh ikut mengecil seperti DOM.
+    expect(bodyRows(view).length).toBeLessThan(100);
+    expect(cells(view, 'body', 'gridcell').length).toBeLessThan(100 * 50);
+  });
+
+  it('memakai aria-rowindex/aria-colindex absolut setelah window bergeser', () => {
+    const { layout, cube } = syntheticGrid(100, 50);
+    const { view } = mount(cube, {
+      layout,
+      viewportHeight: 320,
+      viewportWidth: 600,
+      columnWidth: 120,
+      overscanRows: 2,
+      overscanColumns: 2,
+      scrollTop: 640,
+      scrollLeft: 1250,
+    });
+
+    // Header kolom 1 level, jadi baris data pertama di grid = 1 + 18 + 1.
+    expect(
+      bodyRows(view).map((row) => row.getAttribute('aria-rowindex')),
+    ).toEqual(Array.from({ length: 14 }, (_, index) => String(20 + index)));
+    expect(rows(view, 'header')[0]?.getAttribute('aria-rowindex')).toBe('1');
+    expect(
+      cells(view, 'header', 'columnheader').map((cell) =>
+        cell.getAttribute('aria-colindex'),
+      ),
+    ).toEqual(Array.from({ length: 10 }, (_, index) => String(10 + index)));
+    expect(
+      queryAll(bodyRows(view)[0] as HTMLElement, '[role="gridcell"]').map(
+        (cell) => cell.getAttribute('aria-colindex'),
+      ),
+    ).toEqual(Array.from({ length: 10 }, (_, index) => String(10 + index)));
+  });
+
+  it('memotong span header kolom yang menyeberang awal window', () => {
+    const cube = buildPivotCube(SALE_ROWS, SALE_FIELDS);
+    const layout = buildPivotLayout(cube);
+    const { view } = mount(cube, {
+      layout,
+      rowHeight: 32,
+      columnWidth: 100,
+      viewportHeight: 10_000,
+      viewportWidth: 200,
+      overscanColumns: 0,
+      scrollLeft: 200,
+      headerRowHeight: 20,
+      headerColumnWidth: 100,
+    });
+
+    // Window kolom [2, 4) dimulai di tengah span "2024" (kolom 0..2).
+    const headerRows = rows(view, 'header');
+    const level0 = queryAll(
+      headerRows[0] as HTMLElement,
+      '[role="columnheader"]',
+    );
+    expect(texts(level0)).toEqual(['2024', '2025']);
+    expect(level0.map(colSpanOf)).toEqual(['1', '1']);
+    // Header baris 2 level -> kolom grid 2 + 2 + 1 = 5.
+    expect(level0.map((cell) => cell.getAttribute('aria-colindex'))).toEqual([
+      '5',
+      '6',
+    ]);
+    expect(level0[0]?.getAttribute('data-clipped-before')).toBe('true');
+    expect(level0[1]?.getAttribute('data-clipped-after')).toBe('true');
+
+    const level1 = queryAll(
+      headerRows[1] as HTMLElement,
+      '[role="columnheader"]',
+    );
+    expect(texts(level1)).toEqual(['2024', 'Q1']);
+    expect(level1.map((cell) => cell.getAttribute('aria-colindex'))).toEqual([
+      '5',
+      '6',
+    ]);
+
+    // Sel data ikut absolut, bukan relatif window.
+    expect(
+      queryAll(bodyRows(view)[0] as HTMLElement, '[role="gridcell"]').map(
+        (cell) => cell.getAttribute('aria-colindex'),
+      ),
+    ).toEqual(['5', '6']);
+
+    expect(
+      view.element.style.getPropertyValue('--sui-pivot-header-row-height'),
+    ).toBe('20px');
+    expect(
+      view.element.style.getPropertyValue('--sui-pivot-header-column-width'),
+    ).toBe('100px');
+  });
+
+  it('memotong span header baris yang menyeberang awal window', () => {
+    const cube = buildPivotCube(SALE_ROWS, SALE_FIELDS);
+    const layout = buildPivotLayout(cube);
+    const { view } = mount(cube, {
+      layout,
+      rowHeight: 32,
+      viewportHeight: 32,
+      overscanRows: 0,
+      scrollTop: 32,
+    });
+
+    // Window baris [1, 2) berada di tengah span "A" (baris 0..2).
+    const dataRows = bodyRows(view);
+    expect(dataRows).toHaveLength(1);
+    expect(dataRows[0]?.getAttribute('aria-rowindex')).toBe('4');
+    const rowHeaders = queryAll(
+      dataRows[0] as HTMLElement,
+      '[role="rowheader"]',
+    );
+    expect(texts(rowHeaders)).toEqual(['A', 'Y']);
+    expect(rowSpanOf(rowHeaders[0] as HTMLElement)).toBe('1');
+    expect(rowHeaders[0]?.getAttribute('data-clipped-before')).toBe('true');
+    expect(rowHeaders[0]?.getAttribute('data-clipped-after')).toBe('true');
+    expect(
+      queryAll(dataRows[0] as HTMLElement, '[role="gridcell"]'),
+    ).toHaveLength(layout.columns.length);
+  });
+
+  it('merender semua baris/kolom saat container belum terukur (degradasi)', () => {
+    const { layout, cube } = syntheticGrid(50, 20);
+    // Tidak ditempel ke DOM: clientHeight/clientWidth = 0.
+    const container = document.createElement('div');
+    const view = createPivotGridView({
+      container,
+      cube,
+      layout,
+      columnWidth: 100,
+    });
+    mounted.push({ container, view });
+
+    expect(bodyRows(view)).toHaveLength(50);
+    expect(cells(view, 'header', 'columnheader')).toHaveLength(20);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(50 * 20);
+    expect(view.element.getAttribute('aria-rowcount')).toBe('51');
+    expect(view.element.getAttribute('aria-colcount')).toBe('21');
+    expect(view.element.getAttribute('data-pivot-row-start')).toBe('0');
+    expect(view.element.getAttribute('data-pivot-row-end')).toBe('50');
+    expect(view.element.getAttribute('data-pivot-column-start')).toBe('0');
+    expect(view.element.getAttribute('data-pivot-column-end')).toBe('20');
+    // Tanpa window tidak ada pergeseran visual.
+    expect((group(view, 'body') as HTMLElement).style.transform).toBe('');
+    expect(cells(view, 'header', 'columnheader')[0]?.style.transform).toBe('');
+  });
+
+  it('membatasi DOM grid sintetis besar 2000 x 200', () => {
+    const { layout, cube } = syntheticGrid(2_000, 200);
+    const { view } = mount(cube, {
+      layout,
+      viewportHeight: 400,
+      viewportWidth: 300,
+      rowHeight: 32,
+      columnWidth: 120,
+    });
+
+    // 15 baris x 5 kolom, bukan 400.000 sel.
+    expect(bodyRows(view)).toHaveLength(15);
+    expect(cells(view, 'header', 'columnheader')).toHaveLength(5);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(75);
+    expect(view.element.getAttribute('aria-rowcount')).toBe('2001');
+    expect(view.element.getAttribute('aria-colcount')).toBe('201');
+    expect(
+      view.element.style.getPropertyValue('--sui-pivot-total-height'),
+    ).toBe('64000px');
+    expect(view.element.style.getPropertyValue('--sui-pivot-total-width')).toBe(
+      '24000px',
+    );
+    expect(view.element.style.getPropertyValue('--sui-pivot-row-height')).toBe(
+      '32px',
+    );
+  });
+
+  it('mendukung columnWidths dan tetap absolut saat scroll bergeser', () => {
+    const { layout, cube } = syntheticGrid(10, 6);
+    const widths = [50, 70, 90, 110, 130, 150];
+    const { view } = mount(cube, {
+      layout,
+      columnWidths: widths,
+      viewportHeight: 1_000,
+      viewportWidth: 250,
+      overscanColumns: 0,
+    });
+
+    // Prefix sum: 0,50,120,210,320,... -> kolom [0,4) selebar 210 <= 250.
+    expect(cells(view, 'header', 'columnheader')).toHaveLength(4);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(10 * 4);
+    expect(view.element.style.getPropertyValue('--sui-pivot-total-width')).toBe(
+      '600px',
+    );
+    expect(
+      view.element.style.getPropertyValue('--sui-pivot-column-width'),
+    ).toBe('');
+
+    view.update({ columnWidths: [100, 100, 100, 100, 100, 100] });
+    expect(cells(view, 'header', 'columnheader')).toHaveLength(3);
+
+    // Ganti metrik lebar sebagai satu kelompok: widths lama tidak tertinggal.
+    view.update({ columnWidth: 100 });
+    expect(cells(view, 'header', 'columnheader')).toHaveLength(3);
+    expect(
+      view.element.style.getPropertyValue('--sui-pivot-column-width'),
+    ).toBe('100px');
+  });
+
+  it('menjendelakan baris saja bila metrik lebar kolom tidak ada', () => {
+    const { layout, cube } = syntheticGrid(100, 50);
+    const { view } = mount(cube, {
+      layout,
+      viewportHeight: 320,
+      scrollTop: 640,
+    });
+
+    expect(bodyRows(view)).toHaveLength(14);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(14 * 50);
+    expect(view.element.getAttribute('aria-colcount')).toBe('51');
+    expect(view.element.style.getPropertyValue('--sui-pivot-total-width')).toBe(
+      '',
+    );
+  });
+
+  it('update() dengan offset berbeda membangun ulang tanpa duplikasi', () => {
+    const { layout, cube } = syntheticGrid(100, 50);
+    const { container, view } = mount(cube, {
+      layout,
+      viewportHeight: 320,
+      viewportWidth: 600,
+      columnWidth: 120,
+    });
+    const element = view.element;
+
+    expect(bodyRows(view)).toHaveLength(12);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(12 * 7);
+
+    view.update({ scrollTop: 640, scrollLeft: 1250 });
+
+    expect(view.element).toBe(element);
+    expect(container.querySelectorAll('[role="grid"]')).toHaveLength(1);
+    expect(bodyRows(view)).toHaveLength(14);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(14 * 10);
+    expect(bodyRows(view)[0]?.getAttribute('aria-rowindex')).toBe('20');
+
+    view.update({
+      scrollTop: 32,
+      scrollLeft: 0,
+      viewportHeight: 64,
+      viewportWidth: 300,
+    });
+    expect(bodyRows(view)).toHaveLength(5);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(5 * 5);
+
+    // Tanpa argumen tetap idempoten pada offset terakhir.
+    view.update();
+    expect(bodyRows(view)).toHaveLength(5);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(5 * 5);
+
+    view.destroy();
+    expect(() => view.destroy()).not.toThrow();
+    expect(() => view.update({ scrollTop: 0 })).not.toThrow();
     expect(container.querySelectorAll('[role="grid"]')).toHaveLength(0);
   });
 });
