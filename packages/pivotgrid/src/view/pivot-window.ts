@@ -6,7 +6,8 @@ import {
 } from '../model/viewport.js';
 
 /**
- * Resolusi window renderer PivotGrid (PV-010 bagian 2a) — modul internal.
+ * Resolusi window renderer PivotGrid (PV-010 bagian 2a, diperluas 2b) — modul
+ * internal.
  *
  * Memisahkan keputusan "poros mana yang di-window" dari pembangunan DOM:
  * - Ukuran viewport diambil dari opsi eksplisit, lalu `container.client*`.
@@ -17,6 +18,15 @@ import {
  *   mencakup semua kolom agar jalur body tetap satu implementasi.
  * - Hasilnya selalu `PivotWindow` dengan indeks absolut dan batas eksklusif,
  *   siap dipakai `computePivotHeaderWindow`.
+ *
+ * Bagian 2b menambahkan dua informasi yang tidak dibutuhkan 2a:
+ * - `rowWindowed`/`columnWindowed` — poros yang benar-benar memakai window,
+ *   dipakai renderer untuk memutuskan pemasangan listener scroll dan sumbu
+ *   layer yang dipin. Poros tanpa window digulir native (render penuh).
+ * - `viewportHeight`/`viewportWidth` (hasil resolusi) dan
+ *   `scrollportHeight`/`scrollportWidth` (`container.client*` mentah). Ukuran
+ *   mentah dipakai layer sticky agar ruang geser sticky sama dengan jangkauan
+ *   scroll native, termasuk saat scrollbar memakan ruang.
  *
  * Modul ini tidak diekspor dari `src/index.ts`.
  */
@@ -39,10 +49,29 @@ export interface PivotWindowInput {
   readonly scrollLeft?: number | undefined;
 }
 
-/** Window body + apakah lebar kolom berasal dari pemanggil. */
+/**
+ * Window body + status poros yang dipakai renderer.
+ *
+ * `rowWindowed`/`columnWindowed` adalah sumber kebenaran untuk pemasangan
+ * listener scroll dan pembuatan permukaan scroll (layer + spacer): poros yang
+ * tidak di-window berarti isinya dirender penuh dan digulir native oleh
+ * container, jadi tidak boleh ikut dipin atau diberi spacer.
+ */
 export interface ResolvedPivotWindow {
   readonly window: PivotWindow;
   readonly hasColumnMetrics: boolean;
+  /** Poros baris memakai window (tinggi viewport terukur/eksplisit > 0). */
+  readonly rowWindowed: boolean;
+  /** Poros kolom memakai window (lebar viewport > 0 dan metrik lebar ada). */
+  readonly columnWindowed: boolean;
+  /** Tinggi viewport hasil resolusi (px); 0 berarti belum terukur. */
+  readonly viewportHeight: number;
+  /** Lebar viewport hasil resolusi (px); 0 berarti belum terukur. */
+  readonly viewportWidth: number;
+  /** Tinggi scrollport nyata `container.clientHeight` (px); 0 belum terukur. */
+  readonly scrollportHeight: number;
+  /** Lebar scrollport nyata `container.clientWidth` (px); 0 belum terukur. */
+  readonly scrollportWidth: number;
 }
 
 interface ViewportSize {
@@ -136,5 +165,14 @@ export function resolvePivotWindow(
     overscanRows: options.overscanRows ?? DEFAULT_OVERSCAN,
     overscanColumns: options.overscanColumns ?? DEFAULT_OVERSCAN,
   } satisfies PivotWindowOptions);
-  return { window, hasColumnMetrics: metrics.hasMetrics };
+  return {
+    window,
+    hasColumnMetrics: metrics.hasMetrics,
+    rowWindowed,
+    columnWindowed,
+    viewportHeight: viewport.height,
+    viewportWidth: viewport.width,
+    scrollportHeight: container.clientHeight,
+    scrollportWidth: container.clientWidth,
+  };
 }

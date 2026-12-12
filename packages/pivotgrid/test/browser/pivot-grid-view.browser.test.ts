@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PivotField } from '../../src/api/types.js';
 import { buildPivotCube, type PivotCube } from '../../src/data/cube.js';
@@ -72,6 +72,39 @@ function mount(
 
 function queryAll(root: ParentNode, selector: string): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)];
+}
+
+/**
+ * Container yang benar-benar dapat digulir: diberi ukuran + `overflow: auto`
+ * sebelum root dipasang, sehingga scrollbar native ikut diuji.
+ */
+function mountScrollable(
+  cube: PivotCube,
+  options: Partial<Omit<PivotGridViewOptions, 'container' | 'cube'>> = {},
+  size: { height?: number; width?: number } = {},
+): { container: HTMLElement; view: PivotGridView } {
+  const container = document.createElement('div');
+  container.style.overflow = 'auto';
+  if (size.height !== undefined) container.style.height = `${size.height}px`;
+  if (size.width !== undefined) container.style.width = `${size.width}px`;
+  document.body.append(container);
+  const view = createPivotGridView({ container, cube, ...options });
+  mounted.push({ container, view });
+  return { container, view };
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      resolve();
+    });
+  });
+}
+
+/** Tunggu dua frame: satu untuk render rAF, satu untuk event scroll native. */
+async function settle(): Promise<void> {
+  await nextFrame();
+  await nextFrame();
 }
 
 function texts(elements: readonly HTMLElement[]): string[] {
@@ -777,6 +810,294 @@ describe('PivotGridView — windowing baris/kolom (PV-010 2a)', () => {
     expect(() => view.destroy()).not.toThrow();
     expect(() => view.update({ scrollTop: 0 })).not.toThrow();
     expect(container.querySelectorAll('[role="grid"]')).toHaveLength(0);
+  });
+});
+
+describe('PivotGridView — scroll native dan sticky (PV-010 2b)', () => {
+  function scrollView(
+    options: {
+      viewportHeight?: number;
+      viewportWidth?: number;
+    } = {},
+  ): {
+    container: HTMLElement;
+    view: PivotGridView;
+    layout: PivotLayout;
+    cube: PivotCube;
+  } {
+    const { layout, cube } = syntheticGrid(100, 50);
+    const { container, view } = mountScrollable(
+      cube,
+      {
+        layout,
+        viewportHeight: 320,
+        viewportWidth: 600,
+        rowHeight: 32,
+        columnWidth: 120,
+        ...options,
+      },
+      { height: 320, width: 600 },
+    );
+    return { container, view, layout, cube };
+  }
+
+  it('menggeser window baris saat container digulir ke bawah', async () => {
+    const { container, view } = scrollView();
+
+    expect(bodyRows(view)).toHaveLength(12);
+    expect(view.element.getAttribute('data-pivot-row-start')).toBe('0');
+
+    container.scrollTop = 640;
+    container.dispatchEvent(new Event('scroll'));
+    await settle();
+
+    // Window [20-2, 30+2) = [18, 32) dengan baris header kolom 1 level.
+    expect(view.element.getAttribute('data-pivot-row-start')).toBe('18');
+    expect(view.element.getAttribute('data-pivot-row-end')).toBe('32');
+    const rendered = bodyRows(view);
+    expect(rendered).toHaveLength(14);
+    expect(rendered.map((row) => row.getAttribute('aria-rowindex'))).toEqual(
+      Array.from({ length: 14 }, (_, index) => String(20 + index)),
+    );
+    // ARIA tetap absolut: jumlah penuh tidak ikut mengecil.
+    expect(view.element.getAttribute('aria-rowcount')).toBe('101');
+  });
+
+  it('menggeser window kolom saat container digulir ke kanan', async () => {
+    const { layout, cube } = syntheticGrid(10, 6);
+    const widths = [50, 70, 90, 110, 130, 150];
+    const { container, view } = mountScrollable(
+      cube,
+      {
+        layout,
+        columnWidths: widths,
+        viewportHeight: 320,
+        viewportWidth: 250,
+        overscanColumns: 0,
+        overscanRows: 0,
+      },
+      { height: 320, width: 250 },
+    );
+
+    expect(view.element.getAttribute('data-pivot-column-start')).toBe('0');
+
+    container.scrollLeft = 200;
+    container.dispatchEvent(new Event('scroll'));
+    await settle();
+
+    // Prefix sum 0,50,120,210,... -> window [2, 5) selebar 330 >= 250.
+    expect(view.element.getAttribute('data-pivot-column-start')).toBe('2');
+    expect(view.element.getAttribute('data-pivot-column-end')).toBe('5');
+    expect(
+      cells(view, 'header', 'columnheader').map((cell) =>
+        cell.getAttribute('aria-colindex'),
+      ),
+    ).toEqual(['4', '5', '6']);
+    expect(view.element.getAttribute('aria-colcount')).toBe('7');
+    // Kolom pertama window mulai di 120 px; scroll 200 -> geser -80 px.
+    expect(cells(view, 'header', 'columnheader')[0]?.style.transform).toBe(
+      'translateX(-80px)',
+    );
+  });
+
+  it('membuat tinggi/lebar konten mencerminkan total sebenarnya', async () => {
+    const { container, view } = scrollView();
+
+    expect(container.scrollHeight).toBe(3200);
+    expect(container.scrollWidth).toBe(6000);
+
+    // Scrollbar harus dapat mencapai ujung konten walau DOM hanya berisi
+    // sebagian kecil sel.
+    container.scrollTop = container.scrollHeight;
+    container.dispatchEvent(new Event('scroll'));
+    await settle();
+
+    expect(view.element.getAttribute('data-pivot-row-end')).toBe('100');
+    expect(bodyRows(view).at(-1)?.getAttribute('aria-rowindex')).toBe('101');
+    expect(view.element.getAttribute('aria-rowcount')).toBe('101');
+  });
+
+  it('memakai sticky header, header baris, dan corner dengan z-index berurutan', () => {
+    const cube = buildPivotCube(SALE_ROWS, SALE_FIELDS);
+    const { view } = mountScrollable(
+      cube,
+      {
+        viewportHeight: 320,
+        viewportWidth: 400,
+        rowHeight: 32,
+        columnWidth: 100,
+      },
+      { height: 320, width: 400 },
+    );
+
+    const header = group(view, 'header') as HTMLElement;
+    const corner = view.element.querySelector<HTMLElement>(
+      '[data-pivot-part="corner"]',
+    ) as HTMLElement;
+    const rowHeaders = cells(view, 'body', 'rowheader');
+    const level0 = rowHeaders[0] as HTMLElement;
+    // Layout SALE punya 2 level header baris: sel kedua memakai offset 120 px.
+    const level1 = rowHeaders[1] as HTMLElement;
+
+    const headerStyle = getComputedStyle(header);
+    const cornerStyle = getComputedStyle(corner);
+    const level0Style = getComputedStyle(level0);
+    const level1Style = getComputedStyle(level1);
+
+    expect(headerStyle.position).toBe('sticky');
+    expect(headerStyle.top).toBe('0px');
+    expect(cornerStyle.position).toBe('sticky');
+    expect(cornerStyle.top).toBe('0px');
+    expect(cornerStyle.left).toBe('0px');
+    expect(level0Style.position).toBe('sticky');
+    expect(level0Style.left).toBe('0px');
+    expect(level1Style.position).toBe('sticky');
+    expect(level1Style.left).toBe('120px');
+
+    const headerZ = Number(headerStyle.zIndex);
+    const rowHeaderZ = Number(level0Style.zIndex);
+    const cornerZ = Number(cornerStyle.zIndex);
+    expect(cornerZ).toBeGreaterThan(headerZ);
+    expect(cornerZ).toBeGreaterThan(rowHeaderZ);
+    expect(headerZ).toBeGreaterThan(0);
+    expect(rowHeaderZ).toBeGreaterThan(0);
+  });
+
+  it('membatasi permukaan scroll ke poros yang di-window saja', async () => {
+    // Lebar viewport + metrik kolom tersedia, tetapi tinggi container belum
+    // terukur: hanya poros kolom yang di-window, baris dirender penuh.
+    const { layout, cube } = syntheticGrid(10, 6);
+    const { container, view } = mountScrollable(
+      cube,
+      {
+        layout,
+        columnWidth: 100,
+        viewportWidth: 250,
+        overscanColumns: 0,
+      },
+      { width: 250 },
+    );
+
+    expect(view.element.getAttribute('data-pivot-row-start')).toBe('0');
+    expect(view.element.getAttribute('data-pivot-row-end')).toBe('10');
+    expect(bodyRows(view)).toHaveLength(10);
+    expect(view.element.getAttribute('data-pivot-column-end')).toBe('3');
+    expect(container.scrollWidth).toBe(600);
+
+    const layer = view.element.querySelector<HTMLElement>(
+      '.sui-pivot__viewport',
+    ) as HTMLElement;
+    const spacer = view.element.querySelector<HTMLElement>(
+      '.sui-pivot__spacer',
+    ) as HTMLElement;
+    const layerStyle = getComputedStyle(layer);
+    // Hanya sumbu horizontal yang dipin; tinggi layer mengikuti isi.
+    expect(layerStyle.position).toBe('sticky');
+    expect(layerStyle.left).toBe('0px');
+    expect(layerStyle.top).toBe('auto');
+    expect(layerStyle.overflowY).toBe('visible');
+    expect(getComputedStyle(spacer).width).toBe('350px');
+
+    container.scrollLeft = 200;
+    container.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(view.element.getAttribute('data-pivot-column-start')).toBe('2');
+    expect(view.element.getAttribute('data-pivot-row-end')).toBe('10');
+  });
+
+  it('melepas listener dan membatalkan frame tertunda setelah destroy()', async () => {
+    const { container, view } = scrollView();
+    const element = view.element;
+
+    container.scrollTop = 640;
+    container.dispatchEvent(new Event('scroll'));
+    view.destroy();
+    expect(element.childElementCount).toBe(0);
+    const render = vi.spyOn(element, 'replaceChildren');
+    render.mockClear();
+
+    // Scroll setelah destroy tidak boleh mengubah DOM maupun melempar error.
+    expect(() => container.dispatchEvent(new Event('scroll'))).not.toThrow();
+    container.scrollTop = 1280;
+    container.dispatchEvent(new Event('scroll'));
+    await settle();
+
+    expect(render).not.toHaveBeenCalled();
+    expect(element.childElementCount).toBe(0);
+    expect(container.querySelectorAll('[role="grid"]')).toHaveLength(0);
+    expect(() => view.destroy()).not.toThrow();
+  });
+
+  it('degradasi container belum terukur tetap merender semua tanpa listener', async () => {
+    const { layout, cube } = syntheticGrid(50, 20);
+    // Tidak ditempel ke DOM: clientHeight/clientWidth tetap 0.
+    const container = document.createElement('div');
+    const view = createPivotGridView({
+      container,
+      cube,
+      layout,
+      columnWidth: 100,
+    });
+    mounted.push({ container, view });
+
+    expect(bodyRows(view)).toHaveLength(50);
+    expect(cells(view, 'body', 'gridcell')).toHaveLength(50 * 20);
+    // Tidak ada permukaan scroll buatan: struktur tetap seperti 2a.
+    expect(view.element.querySelector('.sui-pivot__viewport')).toBeNull();
+    expect(view.element.querySelector('.sui-pivot__spacer')).toBeNull();
+
+    const render = vi.spyOn(view.element, 'replaceChildren');
+    container.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(render).not.toHaveBeenCalled();
+    expect(bodyRows(view)).toHaveLength(50);
+  });
+
+  it('menggabungkan banyak event scroll menjadi satu render per frame', async () => {
+    const { container, view } = scrollView();
+    const render = vi.spyOn(view.element, 'replaceChildren');
+
+    container.scrollTop = 640;
+    for (let index = 0; index < 5; index += 1) {
+      container.dispatchEvent(new Event('scroll'));
+    }
+    await nextFrame();
+    expect(render).toHaveBeenCalledTimes(1);
+    await settle();
+
+    // Event native tambahan dengan posisi sama tidak menambah render.
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(view.element.getAttribute('data-pivot-row-start')).toBe('18');
+    expect(bodyRows(view)[0]?.getAttribute('aria-rowindex')).toBe('20');
+    expect(view.element.getAttribute('aria-rowcount')).toBe('101');
+  });
+
+  it('update() tidak menggandakan listener scroll', () => {
+    const { layout, cube } = syntheticGrid(20, 5);
+    const container = document.createElement('div');
+    container.style.overflow = 'auto';
+    container.style.height = '160px';
+    container.style.width = '300px';
+    document.body.append(container);
+    const addListener = vi.spyOn(container, 'addEventListener');
+    const view = createPivotGridView({
+      container,
+      cube,
+      layout,
+      viewportHeight: 160,
+      viewportWidth: 300,
+      columnWidth: 80,
+    });
+    mounted.push({ container, view });
+
+    const scrollRegistrations = (): number =>
+      addListener.mock.calls.filter((call) => call[0] === 'scroll').length;
+    expect(scrollRegistrations()).toBe(1);
+
+    view.update({ viewportHeight: 160 });
+    view.update();
+    expect(scrollRegistrations()).toBe(1);
+    expect(container.querySelectorAll('[role="grid"]')).toHaveLength(1);
   });
 });
 
