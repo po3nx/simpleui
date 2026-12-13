@@ -2,13 +2,11 @@ import { createElement, setAttributes } from '@simpleuijs/core';
 
 import type { PivotCube } from '../data/cube.js';
 import {
-  computePivotHeaderWindow,
   type PivotHeaderWindow,
   type PivotHeaderWindowCell,
   type PivotHeaderWindowLevel,
 } from '../model/header-window.js';
 import {
-  buildPivotLayout,
   type PivotHeaderCell,
   type PivotLayout,
   type PivotLayoutNode,
@@ -20,6 +18,20 @@ import {
   applyGridAttributes,
   applyGridSizes,
 } from './pivot-grid-attributes.js';
+import {
+  closestEntryIndex,
+  isExpanded,
+  pivotPathKey,
+  type PivotCellAnchor,
+  type PivotExpansionAxis,
+  type PivotExpansionState,
+  type PivotGroupIndex,
+} from './pivot-grid-expand.js';
+import {
+  buildNavigationGeometry,
+  resolveGridGeometry,
+  type GridGeometry,
+} from './pivot-grid-geometry.js';
 import {
   clampActiveCell,
   pivotCellDomId,
@@ -33,15 +45,8 @@ import {
   applyStickyRowHeaderCell,
 } from './pivot-grid-scroll.js';
 import type { PivotGridViewOptions } from './pivot-grid-view.js';
-import {
-  DEFAULT_ROW_HEIGHT,
-  resolvePivotWindow,
-  type ResolvedPivotWindow,
-} from './pivot-window.js';
 
 const DEFAULT_GRAND_TOTAL_LABEL = 'Grand total';
-const DEFAULT_HEADER_ROW_HEIGHT = 24;
-const DEFAULT_HEADER_COLUMN_WIDTH = 120;
 
 /**
  * Pembangunan DOM renderer PivotGrid (PV-010 bagian 2a + 2b + 3a + 3b) —
@@ -57,6 +62,17 @@ const DEFAULT_HEADER_COLUMN_WIDTH = 120;
  * `aria-activedescendant`) dan sel aktif diberi `data-pivot-active="true"`.
  * Render mengembalikan geometri navigasi + sel aktif efektif (sudah dijepit)
  * sehingga lifecycle keyboard tidak perlu menghitung ulang layout.
+ *
+ * PV-011 bagian 1 menambahkan atribut ekspansi pada header: hanya sel header
+ * ber-kind `member` yang path-nya grup expandable yang mendapat
+ * `aria-expanded`, `data-pivot-axis`, `data-pivot-path`, dan
+ * `data-pivot-expandable`. Leaf, subtotal, grand total, dan corner tidak
+ * pernah mendapatkannya. Header membaca state ekspansi yang sama dengan yang
+ * dipakai membangun layout, jadi `aria-expanded` selalu konsisten dengan isi
+ * grid. Render juga menerima `anchor` sel aktif: setelah toggle, sel dicari
+ * lewat path di layout baru agar tidak menunjuk baris/kolom yang berbeda.
+ * Layout eksplisit dari pemanggil tidak dianggap interaktif karena renderer
+ * tidak membangun ulang layout itu.
  *
  * Aturan yang dipertahankan dari 2a:
  * - Sumber kebenaran window: `computePivotWindow` untuk body dan
@@ -94,11 +110,49 @@ export interface PivotGridRenderResult {
   readonly navigation: PivotGridNavigationGeometry;
   /** Sel aktif setelah dijepit ke batas grid; `null` bila grid kosong. */
   readonly activeCell: PivotActiveCell | null;
+  /** Layout yang dipakai render ini (dipakai lifecycle ekspansi). */
+  readonly layout: PivotLayout;
+  /** Indeks grup expandable poros baris dari tree layout. */
+  readonly rowGroups: PivotGroupIndex;
+  /** Indeks grup expandable poros kolom dari tree layout. */
+  readonly columnGroups: PivotGroupIndex;
 }
 
 /** Teks header: key member, atau label grand total untuk node sintetis. */
 function headerText(cell: PivotHeaderCell, grandTotalLabel: string): string {
   return cell.kind === 'grand-total' ? grandTotalLabel : cell.memberKey;
+}
+
+/**
+ * Atribut ekspansi (PV-011) HANYA untuk sel header member yang benar-benar
+ * grup expandable. Leaf, subtotal, grand total, dan corner tidak pernah
+ * mendapat `aria-expanded`, sehingga pembaca layar tidak mengumumkan kontrol
+ * yang tidak ada. Path disimpan sebagai JSON di `data-pivot-path`; handler klik
+ * membacanya kembali dan memvalidasi ulang ke indeks grup, jadi atribut DOM
+ * bukan sumber kebenaran.
+ */
+function applyExpansionAttributes(
+  element: HTMLElement,
+  cell: PivotHeaderCell,
+  axis: PivotExpansionAxis,
+  context: ExpansionHeaderContext,
+): void {
+  if (cell.kind !== 'member') return;
+  const key = pivotPathKey(cell.path);
+  if (!context.groups.has(key)) return;
+  setAttributes(element, {
+    'aria-expanded': isExpanded(context.expansion, axis, key)
+      ? 'true'
+      : 'false',
+    'data-pivot-axis': axis,
+    'data-pivot-path': key,
+    'data-pivot-expandable': 'true',
+  });
+}
+
+interface ExpansionHeaderContext {
+  readonly groups: PivotGroupIndex;
+  readonly expansion: PivotExpansionState;
 }
 
 function createRow(rowIndex: number): HTMLElement {
@@ -131,7 +185,7 @@ function createCorner(rowSpan: number, colSpan: number): HTMLElement {
   return corner;
 }
 
-interface ColumnHeaderCellContext {
+interface ColumnHeaderCellContext extends ExpansionHeaderContext {
   readonly rowLevels: number;
   readonly grandTotalLabel: string;
   readonly columnShift: number;
@@ -163,10 +217,16 @@ function createColumnHeaderCell(
     'data-clipped-before': entry.clippedBefore ? 'true' : undefined,
     'data-clipped-after': entry.clippedAfter ? 'true' : undefined,
   });
+  applyExpansionAttributes(header, entry.cell, 'column', context);
   if (columnShift !== 0)
     header.style.transform = `translateX(${columnShift}px)`;
   applyColumnWidth(header, columnWidths, entry.start);
   return header;
+}
+
+interface RowHeaderCellContext extends ExpansionHeaderContext {
+  readonly level: number;
+  readonly grandTotalLabel: string;
 }
 
 /**
@@ -176,9 +236,9 @@ function createColumnHeaderCell(
  */
 function createRowHeaderCell(
   entry: PivotHeaderWindowCell,
-  level: number,
-  grandTotalLabel: string,
+  context: RowHeaderCellContext,
 ): HTMLElement {
+  const { level, grandTotalLabel } = context;
   const header = createElement('div', {
     className: 'sui-pivot__header-cell',
     text: headerText(entry.cell, grandTotalLabel),
@@ -194,6 +254,7 @@ function createRowHeaderCell(
     'data-clipped-before': entry.clippedBefore ? 'true' : undefined,
     'data-clipped-after': entry.clippedAfter ? 'true' : undefined,
   });
+  applyExpansionAttributes(header, entry.cell, 'row', context);
   applyStickyRowHeaderCell(header, level);
   return header;
 }
@@ -298,7 +359,8 @@ function createDataCell<T>(
   return cell;
 }
 
-interface BodyBandContext<T> extends DataCellContext<T> {
+interface BodyBandContext<T>
+  extends DataCellContext<T>, ExpansionHeaderContext {
   readonly layout: PivotLayout;
   readonly columnLevels: number;
   readonly grandTotalLabel: string;
@@ -332,7 +394,14 @@ function buildBodyBand<T>(
       const cell = rowHeaderCells[level]?.get(rowIndex);
       // Hanya anchor yang dirender; baris lain ditutupi `rowSpan` sel ini.
       if (cell === undefined) continue;
-      row.append(createRowHeaderCell(cell, level, grandTotalLabel));
+      row.append(
+        createRowHeaderCell(cell, {
+          level,
+          grandTotalLabel,
+          groups: context.groups,
+          expansion: context.expansion,
+        }),
+      );
     }
     let columnIndex = window.columnStart;
     for (const columnNode of window.columns) {
@@ -361,6 +430,9 @@ interface BandContext<T> {
   readonly headerWindow: PivotHeaderWindow;
   readonly instanceId: number;
   readonly activeCell: PivotActiveCell | null;
+  readonly expansion: PivotExpansionState;
+  readonly rowGroups: PivotGroupIndex;
+  readonly columnGroups: PivotGroupIndex;
 }
 
 /** Bangun kedua band; band kosong tidak dipasang. */
@@ -374,6 +446,8 @@ function buildBands<T>(context: BandContext<T>): HTMLElement[] {
     headerWindow: context.headerWindow,
     columnShift,
     columnWidths: context.options.columnWidths,
+    groups: context.columnGroups,
+    expansion: context.expansion,
   });
   if (header !== undefined) bands.push(header);
   const body = buildBodyBand({
@@ -390,6 +464,8 @@ function buildBands<T>(context: BandContext<T>): HTMLElement[] {
     columnWidths: context.options.columnWidths,
     instanceId: context.instanceId,
     activeCell: context.activeCell,
+    groups: context.rowGroups,
+    expansion: context.expansion,
   });
   if (body !== undefined) bands.push(body);
   return bands;
@@ -405,116 +481,16 @@ export interface PivotRenderContext {
   readonly instanceId: number;
   /** Sel aktif saat ini (indeks data absolut); dijepit di dalam render. */
   readonly activeCell: PivotActiveCell | null;
+  /**
+   * Anchor sel aktif dari toggle ekspansi (PV-011). Bila diisi, render mencari
+   * path anchor pada layout baru dan memindahkan sel aktif ke entri terdekat
+   * yang masih valid; `null` = pakai penjepitan indeks biasa.
+   */
+  readonly anchor: PivotCellAnchor | null;
+  /** State ekspansi yang dipakai membangun layout + `aria-expanded`. */
+  readonly expansion: PivotExpansionState;
   /** Id elemen instruksi keyboard untuk `aria-describedby` root. */
   readonly describedBy: string;
-}
-
-/**
- * Render penuh root grid: window, band, ukuran, dan permukaan scroll.
- * `headerHeight` adalah tinggi band header kolom yang menutupi tepi atas
- * scrollport; nilai yang sama dipakai windowing dan geometri navigasi.
- */
-interface GridGeometry {
-  readonly layout: PivotLayout;
-  readonly rowLevels: number;
-  readonly columnLevels: number;
-  readonly rowHeight: number;
-  readonly headerRowHeight: number;
-  readonly headerColumnWidth: number;
-  readonly headerHeight: number;
-  readonly rowHeaderWidth: number;
-  readonly resolved: ResolvedPivotWindow;
-  readonly headerWindow: PivotHeaderWindow;
-}
-
-/** Resolusi layout, geometri header, dan window body untuk satu render. */
-function resolveGridGeometry<T>(
-  options: PivotGridViewOptions<T>,
-  context: PivotRenderContext,
-): GridGeometry {
-  const layout =
-    options.layout ?? buildPivotLayout(options.cube, options.layoutOptions);
-  // Level header hanya dihitung bila porosnya punya entri; poros kosong tidak
-  // merender band header sama sekali (mis. cube kosong tanpa grand total).
-  const rowLevels = layout.rows.length === 0 ? 0 : layout.rowHeaders.levelCount;
-  const columnLevels =
-    layout.columns.length === 0 ? 0 : layout.columnHeaders.levelCount;
-  const rowHeight = options.rowHeight ?? DEFAULT_ROW_HEIGHT;
-  const headerRowHeight = options.headerRowHeight ?? DEFAULT_HEADER_ROW_HEIGHT;
-  const headerColumnWidth =
-    options.headerColumnWidth ?? DEFAULT_HEADER_COLUMN_WIDTH;
-  // Tinggi band header kolom yang menutupi atas scrollport ikut dikurangkan
-  // dari viewport saat menghitung window baris (perbaikan utang bagian 3a).
-  const headerHeight =
-    columnLevels === 0
-      ? 0
-      : (options.columnHeaderHeight ?? columnLevels * headerRowHeight);
-  // Lebar band header baris yang sticky menutupi tepi kiri; sekaligus ruang
-  // scroll tambahan poros kolom (lihat `pivot-window.ts`).
-  const rowHeaderWidth =
-    options.rowHeaderWidth ?? rowLevels * headerColumnWidth;
-  const resolved = resolvePivotWindow(layout, context.scrollElement, {
-    ...options,
-    columnHeaderHeight: headerHeight,
-    rowHeaderWidth,
-  });
-  const headerWindow = computePivotHeaderWindow(layout, resolved.window, {
-    headerRowHeight,
-    headerColumnWidth,
-  });
-  return {
-    layout,
-    rowLevels,
-    columnLevels,
-    rowHeight,
-    headerRowHeight,
-    headerColumnWidth,
-    headerHeight,
-    rowHeaderWidth,
-    resolved,
-    headerWindow,
-  };
-}
-
-/** Masukan pembangunan geometri navigasi dari satu render. */
-type NavigationGeometryContext<T> = {
-  readonly options: PivotGridViewOptions<T>;
-  readonly geometry: GridGeometry;
-  readonly scrollElement: HTMLElement;
-};
-
-/**
- * Geometri navigasi keyboard. Posisi scroll yang dipakai adalah yang benar-benar
- * menentukan posisi layar: nilai window (sudah terjepit) untuk poros yang
- * di-window, dan posisi scroll native untuk poros yang dirender penuh.
- */
-function buildNavigationGeometry<T>(
-  context: NavigationGeometryContext<T>,
-): PivotGridNavigationGeometry {
-  const { options, geometry, scrollElement } = context;
-  const { layout, rowLevels, columnLevels, rowHeight, headerHeight } = geometry;
-  const { resolved } = geometry;
-  const { window, hasColumnMetrics } = resolved;
-  return {
-    rowCount: layout.rows.length,
-    columnCount: layout.columns.length,
-    rowLevels,
-    columnLevels,
-    rowHeight,
-    columnWidth: options.columnWidth,
-    columnWidths: options.columnWidths,
-    totalWidth: hasColumnMetrics ? window.totalWidth : 0,
-    headerHeight,
-    rowHeaderWidth: geometry.rowHeaderWidth,
-    viewportHeight: resolved.viewportHeight,
-    viewportWidth: resolved.viewportWidth,
-    scrollTop: resolved.rowWindowed
-      ? window.scrollTop
-      : scrollElement.scrollTop,
-    scrollLeft: resolved.columnWindowed
-      ? window.scrollLeft
-      : scrollElement.scrollLeft,
-  };
 }
 
 /** Atribut/size root + geometri navigasi + sel aktif efektif satu render. */
@@ -522,6 +498,26 @@ type RootModel = {
   readonly navigation: PivotGridNavigationGeometry;
   readonly activeCell: PivotActiveCell | null;
 };
+
+/**
+ * Sel aktif efektif satu render. Tanpa anchor, indeks lama dijepit ke batas
+ * grid baru. Dengan anchor (setelah toggle ekspansi), path sel aktif dicari di
+ * layout baru; bila hilang karena kolaps, dipakai prefix terpanjang yang masih
+ * tampil (mis. grup induk yang kini menjadi baris member).
+ */
+function resolveActiveCell(
+  layout: PivotLayout,
+  context: PivotRenderContext,
+  navigation: PivotGridNavigationGeometry,
+): PivotActiveCell | null {
+  const anchor = context.anchor;
+  if (anchor === null) return clampActiveCell(context.activeCell, navigation);
+  if (layout.rows.length === 0 || layout.columns.length === 0) return null;
+  return {
+    row: closestEntryIndex(layout.rows, anchor.rowPath, anchor.row),
+    column: closestEntryIndex(layout.columns, anchor.columnPath, anchor.column),
+  };
+}
 
 /**
  * Pasang atribut ARIA + CSS variable geometri pada root, lalu kembalikan
@@ -548,7 +544,7 @@ function applyRootGeometry<T>(
     geometry,
     scrollElement: context.scrollElement,
   });
-  const activeCell = clampActiveCell(context.activeCell, navigation);
+  const activeCell = resolveActiveCell(layout, context, navigation);
   applyGridAttributes(element, options, {
     layout,
     window,
@@ -577,7 +573,15 @@ export function renderGrid<T>(
   context: PivotRenderContext,
 ): PivotGridRenderResult {
   const geometry = resolveGridGeometry(options, context);
-  const { layout, rowLevels, columnLevels, resolved, headerWindow } = geometry;
+  const {
+    layout,
+    rowLevels,
+    columnLevels,
+    resolved,
+    headerWindow,
+    rowGroups,
+    columnGroups,
+  } = geometry;
   const { window } = resolved;
   const { navigation, activeCell } = applyRootGeometry(
     element,
@@ -598,6 +602,9 @@ export function renderGrid<T>(
       headerWindow,
       instanceId: context.instanceId,
       activeCell,
+      expansion: context.expansion,
+      rowGroups,
+      columnGroups,
     }),
     managedScroll: context.managedScroll,
     rowHeaderWidth: geometry.rowHeaderWidth,
@@ -607,5 +614,8 @@ export function renderGrid<T>(
     columnWindowed: resolved.columnWindowed,
     navigation,
     activeCell,
+    layout,
+    rowGroups,
+    columnGroups,
   };
 }

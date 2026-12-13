@@ -1,5 +1,6 @@
 import { createElement } from '@simpleuijs/core';
 
+import type { PivotExpandEvent } from '../api/types.js';
 import type { PivotCube } from '../data/cube.js';
 import type { PivotLayout, PivotLayoutOptions } from '../model/layout.js';
 
@@ -9,9 +10,22 @@ import {
   type PivotRenderContext,
 } from './pivot-grid-render.js';
 import {
+  createExpandEvent,
+  createExpansionState,
+  isExpanded,
+  parsePivotPath,
+  pivotPathKey,
+  toggleExpansion,
+  type PivotCellAnchor,
+  type PivotExpansionAxis,
+  type PivotExpansionState,
+  type PivotGroupIndex,
+} from './pivot-grid-expand.js';
+import {
   createPivotGridA11y,
   createPivotGridKeyboard,
   nextPivotGridInstanceId,
+  resolveScrollTarget,
   type PivotActiveCell,
   type PivotGridA11y,
   type PivotGridKeyboard,
@@ -73,12 +87,33 @@ import {
  *   `tabindex` pada sel bisa hilang bersama selnya.
  * - `keydown` di root: panah satu sel, Home/End tepi baris, Ctrl/Cmd+Home/End
  *   tepi grid, PageUp/PageDown satu viewport baris; semuanya dijepit di tepi
- *   grid tanpa membungkus. Enter/Space tidak ditangani (milik PV-011).
+ *   grid tanpa membungkus. Enter/Space men-toggle grup baris dari sel aktif
+ *   dan Ctrl/Cmd+Enter men-toggle grup kolom (PV-011 bagian 1).
  * - Sel aktif dijaga terlihat: bila berada di luar area pandang, renderer
  *   menggeser elemen scroll aktif (root mode `managed`, container mode 2b)
  *   seperlunya plus margin, lalu membangun ulang window pada posisi itu.
  * - Live region `role="status"` hanya diumumkan saat navigasi keyboard;
  *   scroll biasa tidak mengubahnya.
+ *
+ * Ekspansi runtime (PV-011 bagian 1, rincian di `pivot-grid-expand.ts`):
+ * - Himpunan path grup terbuka per poros disimpan immutable di renderer dan
+ *   diteruskan sebagai `expandedRows`/`expandedColumns` efektif ke
+ *   `buildPivotLayout` pada setiap render, termasuk setelah `update()`. State
+ *   awal mengikuti `layoutOptions` (daftar eksplisit) atau default semua
+ *   terbuka; `expandAll` true juga berarti semua terbuka.
+ * - Toggle hanya berlaku untuk path grup expandable (node punya `children`).
+ *   Leaf, subtotal, dan grand total no-op tanpa event dan tanpa
+ *   `preventDefault`. Menutup induk tidak menghapus path turunan, sehingga
+ *   membuka induk kembali memulihkan subtree yang sebelumnya terbuka.
+ * - Klik pada header member expandable memakai delegasi di root (header
+ *   dibangun ulang setiap render). `aria-expanded` hanya dipasang pada header
+ *   tersebut dan selalu konsisten dengan state.
+ * - Event `onFieldValueExpanded`/`onFieldValueCollapsed` menerima
+ *   `PivotExpandEvent`; `cancel()` mengembalikan state sebelumnya dan
+ *   membatalkan render. Render baru berjalan setelah handler selesai.
+ * - Setelah toggle, sel aktif dipertahankan lewat path; bila path-nya hilang
+ *   karena kolaps, sel pindah ke prefix terdekat yang masih tampil (mis. grup
+ *   induk) atau dijepit ke batas grid baru.
  *
  * Aturan degradasi WAJIB (kompatibilitas bagian 1):
  * - Ukuran viewport diambil dari opsi `viewportHeight`/`viewportWidth`; bila
@@ -136,6 +171,19 @@ export interface PivotGridViewOptions<T = unknown> {
   readonly layout?: PivotLayout | undefined;
   /** Opsi layout saat `layout` tidak diberikan. */
   readonly layoutOptions?: PivotLayoutOptions | undefined;
+  /**
+   * Buka semua grup expandable sebagai state awal. Default renderer (tanpa
+   * `layoutOptions.expandedRows`/`expandedColumns`) juga sudah semua terbuka,
+   * jadi opsi ini terutama menjaga kompatibilitas nama opsi dengan
+   * `PivotGridOptions.expandAll`; daftar eksplisit di `layoutOptions` menang.
+   */
+  readonly expandAll?: boolean | undefined;
+  /** Handler grup baris/kolom yang baru dibuka (PV-011). */
+  readonly onFieldValueExpanded?:
+    ((event: PivotExpandEvent) => void) | undefined;
+  /** Handler grup baris/kolom yang baru ditutup (PV-011). */
+  readonly onFieldValueCollapsed?:
+    ((event: PivotExpandEvent) => void) | undefined;
   /** Id measure yang ditampilkan; default measure pertama cube. */
   readonly measure?: string | undefined;
   /** Label aksesibel root grid; default `'Pivot grid'`. */
@@ -244,6 +292,15 @@ function mergeOptions<T>(
     cube: next.cube ?? current.cube,
     layout: mergeLayout(current, next),
     layoutOptions: mergeField(next.layoutOptions, current.layoutOptions),
+    expandAll: mergeField(next.expandAll, current.expandAll),
+    onFieldValueExpanded: mergeField(
+      next.onFieldValueExpanded,
+      current.onFieldValueExpanded,
+    ),
+    onFieldValueCollapsed: mergeField(
+      next.onFieldValueCollapsed,
+      current.onFieldValueCollapsed,
+    ),
     measure: mergeField(next.measure, current.measure),
     label: mergeField(next.label, current.label),
     grandTotalLabel: mergeField(next.grandTotalLabel, current.grandTotalLabel),
@@ -290,9 +347,20 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   #active: PivotActiveCell | null = null;
   /** Geometri navigasi dari render terakhir. */
   #navigation: PivotGridNavigationGeometry | null = null;
+  /** State ekspansi runtime (PV-011); immutable, `undefined` = semua terbuka. */
+  #expansion: PivotExpansionState;
+  /** Anchor sel aktif selama satu render setelah toggle ekspansi. */
+  #anchor: PivotCellAnchor | null = null;
+  /** Layout render terakhir; dipakai toggle untuk validasi path grup. */
+  #layout: PivotLayout | null = null;
+  /** Indeks grup expandable poros baris dari layout terakhir. */
+  #rowGroups: PivotGroupIndex | null = null;
+  /** Indeks grup expandable poros kolom dari layout terakhir. */
+  #columnGroups: PivotGroupIndex | null = null;
 
   constructor(options: PivotGridViewOptions<T>) {
     this.#options = options;
+    this.#expansion = createExpansionState(options.layoutOptions);
     this.#instanceId = nextPivotGridInstanceId();
     this.element = createElement('div', { className: 'sui-pivot__grid' });
     this.#mode = resolveScrollMode(options.container, options.managedScroll);
@@ -308,14 +376,30 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
       getGeometry: () => this.#navigation,
       getActive: () => this.#active,
       commit: (cell, scroll) => this.#commit(cell, scroll),
+      toggle: (cell, axis) => this.#toggleFromActive(cell, axis),
       announce: (message) => this.#a11y.announce(message),
     });
+    // Delegasi klik: sel header dibangun ulang setiap render, jadi listener
+    // dipasang sekali di root. Hanya header ber-`data-pivot-expandable` yang
+    // bereaksi; leaf/subtotal/grand total tidak punya atribut itu.
+    this.element.addEventListener('click', this.#onClick);
     this.#render();
   }
 
   update(options?: PivotGridViewUpdateOptions<T>): void {
     if (this.#destroyed) return;
     this.#options = mergeOptions(this.#options, options);
+    // Data/opsi layout baru berarti state ekspansi lama (path dari cube lama)
+    // tidak relevan lagi; mulai dari state awal opsi yang baru.
+    if (
+      options !== undefined &&
+      (options.cube !== undefined ||
+        options.layoutOptions !== undefined ||
+        options.expandAll !== undefined)
+    ) {
+      this.#expansion = createExpansionState(this.#options.layoutOptions);
+      this.#anchor = null;
+    }
     // Opsi `managedScroll` boleh berubah saat update; ganti target listener
     // dan buang sinkronisasi lama supaya tidak ada listener menggantung.
     const mode = resolveScrollMode(
@@ -334,8 +418,13 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#destroyed = true;
     this.#keyboard.dispose();
     this.#a11y.dispose();
+    this.element.removeEventListener('click', this.#onClick);
     this.#navigation = null;
     this.#active = null;
+    this.#anchor = null;
+    this.#layout = null;
+    this.#rowGroups = null;
+    this.#columnGroups = null;
     this.#disposeScroll();
     this.element.replaceChildren();
     this.element.remove();
@@ -396,6 +485,8 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
       managedScroll: this.#mode === 'managed',
       instanceId: this.#instanceId,
       activeCell: this.#active,
+      anchor: this.#anchor,
+      expansion: this.#expansion,
       describedBy: this.#a11y.describedBy,
     };
     const result: PivotGridRenderResult = renderGrid(
@@ -406,6 +497,9 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#rowWindowed = result.rowWindowed;
     this.#columnWindowed = result.columnWindowed;
     this.#navigation = result.navigation;
+    this.#layout = result.layout;
+    this.#rowGroups = result.rowGroups;
+    this.#columnGroups = result.columnGroups;
     // Render menjepit sel aktif ke batas grid baru (layout bisa menyusut lewat
     // `update()`), jadi simpan nilai efektifnya.
     this.#active = result.activeCell;
@@ -438,6 +532,107 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     };
     this.#render();
   }
+
+  /**
+   * Toggle dari keyboard: node baris/kolom aktif harus entri `member` yang
+   * path-nya grup expandable. Leaf (member tanpa children), subtotal, dan
+   * grand total tidak punya grup pada dirinya sendiri sehingga no-op — sesuai
+   * semantik `toggle(axis, path)`.
+   */
+  #toggleFromActive(cell: PivotActiveCell, axis: PivotExpansionAxis): boolean {
+    const layout = this.#layout;
+    if (layout === null) return false;
+    const node =
+      axis === 'row' ? layout.rows[cell.row] : layout.columns[cell.column];
+    if (node === undefined || node.kind !== 'member') return false;
+    return this.#toggle(axis, node.path);
+  }
+
+  /**
+   * Terapkan toggle satu grup. State sementara dipasang SEBELUM event supaya
+   * handler berjalan setelah state diterapkan; `cancel()` mengembalikan state
+   * sebelumnya dan melewati render sepenuhnya. Event tidak pernah ditembakkan
+   * untuk no-op (path bukan grup expandable).
+   */
+  #toggle(axis: PivotExpansionAxis, path: readonly string[]): boolean {
+    if (this.#destroyed) return false;
+    const groups = axis === 'row' ? this.#rowGroups : this.#columnGroups;
+    if (groups === null) return false;
+    const key = pivotPathKey(path);
+    const groupPath = groups.get(key);
+    if (groupPath === undefined) return false;
+    const expanded = isExpanded(this.#expansion, axis, key);
+    const previous = this.#expansion;
+    const anchor = this.#captureAnchor();
+    this.#expansion = toggleExpansion(previous, axis, key, groups);
+    const event = createExpandEvent(axis, groupPath, !expanded);
+    const handler = expanded
+      ? this.#options.onFieldValueCollapsed
+      : this.#options.onFieldValueExpanded;
+    handler?.(event);
+    if (event.cancelled) {
+      this.#expansion = previous;
+      return true;
+    }
+    // Render dengan anchor: sel aktif dicari ulang lewat path, bukan indeks
+    // lama yang bisa menunjuk baris/kolom berbeda setelah layout menyusut.
+    this.#anchor = anchor;
+    this.#render();
+    this.#anchor = null;
+    this.#keepActiveVisible();
+    return true;
+  }
+
+  /** Anchor path sel aktif dari layout terakhir; `null` bila belum ada. */
+  #captureAnchor(): PivotCellAnchor | null {
+    const layout = this.#layout;
+    const active = this.#active;
+    if (layout === null || active === null) return null;
+    const row = layout.rows[active.row];
+    const column = layout.columns[active.column];
+    if (row === undefined || column === undefined) return null;
+    return {
+      row: active.row,
+      column: active.column,
+      rowPath: row.path,
+      columnPath: column.path,
+    };
+  }
+
+  /**
+   * Setelah layout menyusut, sel aktif hasil anchor bisa berada di luar window.
+   * Geser scroll hanya bila target benar-benar berbeda, supaya toggle tidak
+   * memicu render tambahan yang tidak perlu.
+   */
+  #keepActiveVisible(): void {
+    const active = this.#active;
+    const navigation = this.#navigation;
+    if (active === null || navigation === null) return;
+    const target = resolveScrollTarget(navigation, active);
+    const scroller = this.#scrollElement();
+    if (
+      target.top === scroller.scrollTop &&
+      target.left === scroller.scrollLeft
+    )
+      return;
+    this.#commit(active, target);
+  }
+
+  /** Delegasi klik header expandable; header lain tidak memasang atribut. */
+  #onClick = (event: MouseEvent): void => {
+    if (this.#destroyed) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const header = target.closest<HTMLElement>(
+      '[data-pivot-expandable="true"]',
+    );
+    if (header === null || !this.element.contains(header)) return;
+    const axis = header.dataset['pivotAxis'];
+    if (axis !== 'row' && axis !== 'column') return;
+    const path = parsePivotPath(header.dataset['pivotPath']);
+    if (path === null) return;
+    this.#toggle(axis, path);
+  };
 }
 
 /** Buat renderer PivotGrid dan pasang root grid ke `container`. */

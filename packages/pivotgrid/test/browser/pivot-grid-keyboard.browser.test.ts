@@ -613,7 +613,7 @@ describe('PivotGridView — live region dan fokus visual (PV-010 3b)', () => {
     expect(getComputedStyle(root).outlineStyle).not.toBe('none');
   });
 
-  it('tidak menangani Enter/Space dan header tidak dapat difokus', () => {
+  it('Enter/Space tanpa grup expandable tetap no-op dan header tidak dapat difokus', () => {
     const { layout, cube } = syntheticGrid(100, 50);
     const { view } = mount(cube, {
       layout,
@@ -626,6 +626,10 @@ describe('PivotGridView — live region dan fokus visual (PV-010 3b)', () => {
     root.focus();
     const before = ariaCell(view);
 
+    // Layout sintetis ini hanya punya leaf (tanpa children), jadi target
+    // toggle ekspansi (PV-011) tidak ada: Enter/Space harus tetap no-op dan
+    // tidak boleh mencegah default. Perilaku toggle pada grup nyata diuji di
+    // `pivot-grid-expand.browser.test.ts`.
     const enter = press(root, 'Enter');
     const space = press(root, ' ');
     const altArrow = press(root, 'ArrowDown', { altKey: true });
@@ -634,8 +638,10 @@ describe('PivotGridView — live region dan fokus visual (PV-010 3b)', () => {
     expect(altArrow.defaultPrevented).toBe(false);
     expect(ariaCell(view)).toEqual(before);
 
-    // Expand/collapse (aria-expanded, Enter/Space) sengaja milik PV-011.
+    // Tidak ada grup expandable: tidak ada aria-expanded maupun atribut
+    // interaktif lain yang menyesatkan.
     expect(root.querySelector('[aria-expanded]')).toBeNull();
+    expect(root.querySelector('[data-pivot-expandable]')).toBeNull();
     // Hanya root yang menjadi tab stop; sel/header tidak fokusabel.
     expect(root.querySelectorAll('[tabindex]')).toHaveLength(0);
     expect(

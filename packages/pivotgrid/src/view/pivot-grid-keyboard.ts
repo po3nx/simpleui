@@ -31,6 +31,9 @@ import { createElement, setAttributes, setStyles } from '@simpleuijs/core';
  * - Home/End: kolom pertama/terakhir pada baris aktif.
  * - Ctrl+Home/Ctrl+End (Cmd juga diterima di macOS): sel pertama/terakhir grid.
  * - PageUp/PageDown: satu viewport baris (jumlah baris body yang terlihat).
+ * - Enter/Space (PV-011): toggle grup baris dari baris aktif; Ctrl/Cmd+Enter:
+ *   toggle grup kolom dari kolom aktif. Hanya grup expandable yang ditangani;
+ *   selain itu no-op TANPA `preventDefault` (perilaku bawaan tidak berubah).
  *
  * Sel aktif selalu dijaga terlihat: `resolveScrollTarget` menghitung posisi
  * scroll minimum (ditambah margin satu baris/kolom) lalu renderer menggeser
@@ -96,7 +99,9 @@ export interface PivotScrollTarget {
 /** Teks bantuan keyboard untuk `aria-describedby` root. */
 export const KEYBOARD_HELP_TEXT =
   'Gunakan tombol panah untuk berpindah sel, Home/End untuk tepi baris, ' +
-  'Ctrl+Home/Ctrl+End untuk tepi grid, dan PageUp/PageDown untuk satu layar.';
+  'Ctrl+Home/Ctrl+End untuk tepi grid, PageUp/PageDown untuk satu layar, ' +
+  'serta Enter/Space untuk membuka atau menutup grup baris dan ' +
+  'Ctrl+Enter untuk grup kolom.';
 
 /**
  * Properti untuk menyembunyikan bantuan/live region secara visual tanpa
@@ -330,7 +335,7 @@ export function resolveScrollTarget(
   };
 }
 
-/** Tombol yang ditangani renderer (Enter/Space sengaja BUKAN milik bagian 3b). */
+/** Tombol yang ditangani renderer (Enter/Space = toggle ekspansi PV-011). */
 export function isNavigationKey(key: string): boolean {
   switch (key) {
     case 'ArrowUp':
@@ -345,6 +350,11 @@ export function isNavigationKey(key: string): boolean {
     default:
       return false;
   }
+}
+
+/** Tombol toggle ekspansi: Enter dan Space. */
+export function isToggleKey(key: string): boolean {
+  return key === 'Enter' || key === ' ';
 }
 
 /**
@@ -460,6 +470,11 @@ export interface PivotGridKeyboardOptions {
   readonly getActive: () => PivotActiveCell | null;
   /** Terapkan sel aktif + posisi scroll, lalu render ulang. */
   readonly commit: (cell: PivotActiveCell, scroll: PivotScrollTarget) => void;
+  /**
+   * Toggle grup baris/kolom dari sel aktif. `false` berarti grup tidak
+   * expandable (no-op) sehingga handler tidak boleh `preventDefault`.
+   */
+  readonly toggle: (cell: PivotActiveCell, axis: 'row' | 'column') => boolean;
   /** Umumkan posisi sel aktif pada live region. */
   readonly announce: (message: string) => void;
 }
@@ -491,9 +506,20 @@ export function createPivotGridKeyboard(
     });
   };
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.altKey) return;
-    if (!isNavigationKey(event.key)) return;
+  /** Toggle ekspansi (PV-011); `false` = no-op, jangan cegah default. */
+  const handleToggleKey = (event: KeyboardEvent): boolean => {
+    const current = options.getActive();
+    if (current === null) return false;
+    // Ctrl/Cmd+Enter mengarah ke grup kolom; Enter/Space ke grup baris.
+    const axis =
+      event.key === 'Enter' && (event.ctrlKey || event.metaKey)
+        ? 'column'
+        : 'row';
+    return options.toggle(current, axis);
+  };
+
+  /** Seluruh peta navigasi lama (panah/Home/End/PageUp/PageDown). */
+  const handleNavigationKey = (event: KeyboardEvent): void => {
     const geometry = options.getGeometry();
     if (geometry === null) return;
     if (geometry.rowCount === 0 || geometry.columnCount === 0) return;
@@ -514,6 +540,15 @@ export function createPivotGridKeyboard(
     if (next.row === current.row && next.column === current.column) return;
     options.commit(next, resolveScrollTarget(geometry, next));
     options.announce(activeCellMessage(geometry, next));
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.altKey) return;
+    if (isToggleKey(event.key)) {
+      if (handleToggleKey(event)) event.preventDefault();
+      return;
+    }
+    if (isNavigationKey(event.key)) handleNavigationKey(event);
   };
 
   element.addEventListener('keydown', onKeyDown);
