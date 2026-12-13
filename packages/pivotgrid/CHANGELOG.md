@@ -1,5 +1,108 @@
 # @simpleuijs/pivotgrid
 
+## 1.2.0
+
+### Minor Changes
+
+- 1423980: Ekspor publik modul model PivotGrid untuk dasar renderer:
+
+  - `buildPivotLayout` — tree baris/kolom, daftar entri visible, dan matriks
+    header ber-span (`rowSpan`/`colSpan`).
+  - `computePivotWindow` — perhitungan jendela baris/kolom virtualisasi.
+  - `computePivotHeaderWindow` — pemotongan span header ke jendela + metadata
+    sticky.
+
+  Seluruh tipe pendukungnya (`PivotLayout`, `PivotHeaderCell`,
+  `PivotHeaderGrid`, `PivotWindow`, `PivotHeaderWindow`, dan lain-lain) ikut
+  diekspor. Renderer skeleton PV-010 masih internal dan belum diekspor.
+
+### Patch Changes
+
+- 19cba53: Navigasi keyboard dan a11y dasar renderer PivotGrid (PV-010 bagian 3b).
+  Renderer kini memakai satu tab stop di root grid (`tabindex="0"`) dengan
+  `aria-activedescendant` ke sel data ber-id stabil, mendukung panah, Home/End,
+  Ctrl/Cmd+Home/End, dan PageUp/PageDown dengan penjepitan di tepi grid (tanpa
+  membungkus), lalu menggulir sel aktif ke viewport pada mode scroll `managed`
+  maupun `container`. Sel aktif ditandai `data-pivot-active` dan cincin fokus
+  memakai token tema `--sui-focus-ring-*`; instruksi keyboard dipasang lewat
+  `aria-describedby` dan live region `role="status"` hanya diumumkan saat
+  navigasi keyboard (scroll biasa tidak mengumumkan apa pun). Ukuran konten
+  scroll juga diperbaiki agar menyertakan band header sticky, sehingga baris dan
+  kolom terakhir dapat digulir penuh ke dalam viewport. Enter/Space dan
+  `aria-expanded` sengaja belum ada (milik PV-011). Renderer masih internal.
+- 65bad8a: Sticky header dan sinkronisasi scroll pada renderer PivotGrid internal (PV-010
+  bagian 2b): renderer mendengarkan `scroll` pada container, menggabungkan
+  banyak event menjadi satu render per frame (`requestAnimationFrame`), mengisi
+  spacer/layer sehingga scrollbar native mencerminkan `totalHeight`/`totalWidth`
+  sebenarnya, serta memasang `position: sticky` + urutan z-index untuk band
+  header kolom, header baris, dan corner. Listener dilepas dan frame tertunda
+  dibatalkan saat `destroy()`; container yang belum terukur tetap dirender penuh
+  tanpa listener. Renderer masih internal dan belum diekspor, jadi tidak ada
+  perubahan perilaku publik.
+- 300bf0b: Styling token tema dan scrollport renderer PivotGrid (PV-010 bagian 3a).
+  Renderer kini mengirim stylesheet `@simpleuijs/pivotgrid/styles.css` (dibangun
+  Lightning CSS seperti DataGrid) yang menata root, band header, corner, header
+  baris/kolom, sel data, layer, dan spacer hanya lewat CSS variable token tema
+  (`var(--sui-...)`), termasuk density dan mode gelap/kontras tinggi dari tema.
+  Renderer juga dapat menjadi pengelola scrollport: root grid diberi `overflow:
+auto` + ukuran dari opsi `height`/`width` (atau CSS variable
+  `--sui-pivot-height`/`--sui-pivot-width`) sehingga pemanggil tidak wajib
+  menyetel `overflow` sendiri. Bila container pemanggil sudah punya `overflow:
+auto/scroll`, mode kompatibilitas 2b dipertahankan dan tidak ada scrollbar
+  ganda (`managedScroll` dapat memaksa salah satu mode). Utang tinggi header
+  diperbaiki: tinggi band header kolom (jumlah level x `headerRowHeight`, atau
+  opsi `columnHeaderHeight`) dikurangkan dari viewport saat menghitung window
+  baris, sehingga jumlah baris yang dirender sesuai area yang benar-benar
+  terlihat. Renderer masih internal dan belum diekspor, jadi tidak ada perubahan
+  perilaku publik selain stylesheet baru.
+- 9288337: Windowing baris/kolom pada renderer PivotGrid internal (PV-010 bagian 2a):
+  renderer hanya membangun DOM untuk window yang terlihat, memakai
+  `computePivotWindow`/`computePivotHeaderWindow`, mempertahankan ARIA absolut,
+  dan jatuh ke render penuh saat ukuran viewport belum tersedia. Renderer masih
+  internal dan belum diekspor.
+- 3e9750c: Persistensi state ekspansi + semantik `expandAll` yang benar (PV-011 bagian 2).
+  Opsi renderer baru `stateStoring` (kontrak `PivotStateStoringOptions` yang sudah
+  ada) menyimpan path grup terbuka ke `localStorage`, `sessionStorage`, atau peta
+  `memory` in-process dengan format `{ version: 1, expandedRows, expandedColumns }`
+  — path grup, bukan baris hasil flatten. State dipulihkan di konstruktor sebelum
+  render pertama, hanya untuk poros yang tidak diberi
+  `layoutOptions.expandedRows`/`expandedColumns` eksplisit; `expandAll` hanya
+  menjadi fallback. Penulisan setelah toggle memakai debounce `savingTimeout`
+  (default 150 ms) dan di-flush oleh `destroy()`. JSON rusak, versi berbeda, bentuk
+  salah, serta storage yang tidak tersedia/melempar (kuota atau security error)
+  diabaikan tanpa throw dan jatuh ke state default. Selain itu `expandAll: false`
+  kini berarti semua grup kolaps (sebelumnya diperlakukan sama seperti
+  `undefined`/semua terbuka), sedangkan `true`/`undefined` tetap semua terbuka dan
+  daftar eksplisit tetap menang. Toggle keyboard kini memakai prefix grup
+  expandable terdekat, sehingga grup yang sedang terbuka (diwakili entri
+  `subtotal`) bisa ditutup kembali lewat Enter/Space, bukan hanya dibuka; semantik
+  klik tidak berubah. Renderer masih internal.
+- a577c80: State ekspansi runtime interaktif pada renderer PivotGrid (PV-011 bagian 1).
+  Renderer kini memelihara himpunan path grup terbuka per poros (immutable),
+  membangun layout dengan `expandedRows`/`expandedColumns` efektif pada setiap
+  render termasuk `update()`, dan menyediakan toggle lewat klik header member
+  maupun keyboard: Enter/Space untuk grup baris dan Ctrl/Cmd+Enter untuk grup
+  kolom. Hanya node `member` yang benar-benar grup expandable yang dapat
+  di-toggle; leaf, subtotal, dan grand total no-op tanpa `preventDefault` palsu.
+  Header grup tersebut mendapat `aria-expanded` yang selalu konsisten dengan
+  state, sedangkan header lain dan corner tidak. Event
+  `onFieldValueExpanded`/`onFieldValueCollapsed` menerima `PivotExpandEvent`
+  (`axis`, `path`, `expanded`, `cancel`); state diterapkan sebelum event dan
+  `cancel()` mengembalikan state serta melewati render. Setelah toggle, sel aktif
+  dipertahankan lewat path dan dipindah ke prefix terdekat yang masih tampil bila
+  subtrees-nya kolaps. State awal mengikuti `layoutOptions` eksplisit, atau
+  semua grup terbuka (termasuk `expandAll: true`) demi kompatibilitas PV-010.
+  Persistensi, live region ekspansi, dan rendering subtotal khusus tetap di luar
+  PR ini; renderer masih internal.
+- eba9281: Rilis `1.1.2`: modul internal PivotGrid untuk layout tree/ekspansi (PV-008) dan
+  windowing viewport/header (PV-009), tanpa perubahan API publik. Tidak ada ekspor
+  baru dari entry point, sehingga tingkat rilisnya `patch` (bukan `minor`).
+  Seluruh 11 paket pada fixed group naik bersama ke `1.1.2`. Changeset ini juga
+  menjaga job Changeset tetap hijau karena PR rilis menyentuh `src` (konstanta
+  `VERSION`). Publish dilakukan terpisah lewat tag `v1.1.2`, bukan oleh PR ini.
+- Updated dependencies [eba9281]
+  - @simpleuijs/core@1.2.0
+
 ## 1.1.2
 
 ### Patch Changes
