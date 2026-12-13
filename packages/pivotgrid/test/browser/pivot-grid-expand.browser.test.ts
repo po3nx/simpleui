@@ -344,45 +344,77 @@ describe('PivotGridView — toggle lewat keyboard (PV-011 bagian 1)', () => {
     expect(ariaExpanded(view, 'column', ['2025'])).toBe('true');
   });
 
-  it('leaf, subtotal, dan grand total no-op tanpa preventDefault', () => {
+  it('Enter pada leaf men-toggle grup terdekat dan grand total tetap no-op', () => {
     const { view } = mount(orderCube());
     const root = view.element;
     root.focus();
     expect(ariaCell(view)).toEqual({ row: 3, column: 4 });
 
-    // Baris pertama adalah leaf A/X/S1; tidak punya grup sendiri.
-    const before = { rows: rowCount(view), columns: columnCount(view) };
+    // Baris pertama adalah leaf A/X/S1. Keyboard memakai prefix grup terdekat
+    // (A/X), jadi satu sel yang sama bisa menutup DAN membuka grup itu.
     const leafEnter = press(root, 'Enter');
-    const leafSpace = press(root, ' ');
-    expect(leafEnter.defaultPrevented).toBe(false);
-    expect(leafSpace.defaultPrevented).toBe(false);
-    expect({ rows: rowCount(view), columns: columnCount(view) }).toEqual(
-      before,
-    );
+    expect(leafEnter.defaultPrevented).toBe(true);
+    expect(rowCount(view)).toBe(8);
+    expect(ariaExpanded(view, 'row', ['A', 'X'])).toBe('false');
+    // Leaf sendiri tidak pernah menjadi grup expandable.
     expect(ariaExpanded(view, 'row', ['A', 'X', 'S1'])).toBeNull();
 
-    // Subtotal A (baris setelah subtree A) juga bukan target toggle keyboard.
-    press(root, 'ArrowDown');
-    press(root, 'ArrowDown');
-    press(root, 'ArrowDown');
-    press(root, 'ArrowDown');
-    press(root, 'ArrowDown');
-    const subtotal = bodyRows(view)[5];
-    expect(
-      subtotal?.querySelector('[data-row-kind="subtotal"]'),
-    ).not.toBeNull();
-    const subtotalEnter = press(root, 'Enter');
-    expect(subtotalEnter.defaultPrevented).toBe(false);
-    expect(rowCount(view)).toBe(before.rows);
+    const leafSpace = press(root, ' ');
+    expect(leafSpace.defaultPrevented).toBe(true);
+    expect(rowCount(view)).toBe(FULL_ROW_COUNT);
+    expect(ariaExpanded(view, 'row', ['A', 'X'])).toBe('true');
 
-    // Grand total baris/kolom: no-op untuk Enter maupun Ctrl+Enter.
+    // Grand total baris/kolom tidak punya prefix grup: no-op untuk Enter
+    // maupun Ctrl+Enter, tanpa preventDefault.
     press(root, 'End', { ctrlKey: true });
     const totalEnter = press(root, 'Enter');
     const totalCtrlEnter = press(root, 'Enter', { ctrlKey: true });
     expect(totalEnter.defaultPrevented).toBe(false);
     expect(totalCtrlEnter.defaultPrevented).toBe(false);
-    expect(rowCount(view)).toBe(before.rows);
-    expect(columnCount(view)).toBe(before.columns);
+    expect(rowCount(view)).toBe(FULL_ROW_COUNT);
+    expect(columnCount(view)).toBe(FULL_COLUMN_COUNT);
+  });
+
+  it('Enter pada baris subtotal menutup grup yang sedang terbuka (dua arah)', () => {
+    const { view } = mount(orderCube());
+    const root = view.element;
+    root.focus();
+    expect(ariaCell(view)).toEqual({ row: 3, column: 4 });
+
+    // Turun ke subtotal A/X (indeks data 2). Grup terbuka diwakili subtotal,
+    // bukan entri `member`; dulu Enter di sini no-op sehingga grup tidak bisa
+    // ditutup dari keyboard.
+    press(root, 'ArrowDown');
+    press(root, 'ArrowDown');
+    expect(
+      bodyRows(view)[2]?.querySelector('[data-row-kind="subtotal"]'),
+    ).not.toBeNull();
+    const closeEnter = press(root, 'Enter');
+    expect(closeEnter.defaultPrevented).toBe(true);
+    expect(rowCount(view)).toBe(8);
+    expect(ariaExpanded(view, 'row', ['A', 'X'])).toBe('false');
+
+    // Enter/Space berikutnya membuka grup yang sama kembali.
+    expect(press(root, ' ').defaultPrevented).toBe(true);
+    expect(rowCount(view)).toBe(FULL_ROW_COUNT);
+    expect(ariaExpanded(view, 'row', ['A', 'X'])).toBe('true');
+
+    // Subtotal A (indeks data 5) menutup seluruh subtree A, bukan hanya A/X.
+    press(root, 'ArrowDown');
+    press(root, 'ArrowDown');
+    press(root, 'ArrowDown');
+    expect(
+      bodyRows(view)[5]?.querySelector('[data-row-kind="subtotal"]'),
+    ).not.toBeNull();
+    press(root, 'Enter');
+    expect(rowCount(view)).toBe(5);
+    expect(ariaExpanded(view, 'row', ['A'])).toBe('false');
+    expect(headerByText(view, 'rowheader', 'X')).toBeNull();
+
+    // Dan membukanya kembali memulihkan subtree yang tersimpan.
+    press(root, 'Enter');
+    expect(rowCount(view)).toBe(FULL_ROW_COUNT);
+    expect(ariaExpanded(view, 'row', ['A'])).toBe('true');
   });
 });
 
@@ -551,6 +583,59 @@ describe('PivotGridView — state ekspansi awal dan nested (PV-011 bagian 1)', (
     for (const path of [['2024'], ['2025']]) {
       expect(ariaExpanded(view, 'column', path)).toBe('true');
     }
+  });
+
+  it('expandAll: false menutup semua grup sebagai state awal', () => {
+    const { view } = mount(orderCube(), { expandAll: false });
+    expect(rowCount(view)).toBe(3);
+    expect(columnCount(view)).toBe(3);
+    for (const path of [['A'], ['B']]) {
+      expect(ariaExpanded(view, 'row', path)).toBe('false');
+    }
+    for (const path of [['2024'], ['2025']]) {
+      expect(ariaExpanded(view, 'column', path)).toBe('false');
+    }
+
+    // State awal kosong tetap bisa dibuka satu per satu; toggle pertama tidak
+    // ikut membuka grup lain (materialisasi hanya grup yang relevan).
+    click(expandableHeader(view, 'row', ['A']) as HTMLElement);
+    expect(rowCount(view)).toBe(5);
+    expect(ariaExpanded(view, 'row', ['A'])).toBe('true');
+    expect(ariaExpanded(view, 'row', ['B'])).toBe('false');
+  });
+
+  it('tanpa expandAll (undefined) semua grup tetap terbuka', () => {
+    const { view } = mount(orderCube());
+    expect(rowCount(view)).toBe(FULL_ROW_COUNT);
+    expect(columnCount(view)).toBe(FULL_COLUMN_COUNT);
+    expect(ariaExpanded(view, 'row', ['A'])).toBe('true');
+    expect(ariaExpanded(view, 'column', ['2024'])).toBe('true');
+  });
+
+  it('layoutOptions eksplisit menang atas expandAll', () => {
+    // expandedRows eksplisit + expandAll false: baris mengikuti daftar, kolom
+    // tetap memakai fallback expandAll (kolaps).
+    const { view } = mount(orderCube(), {
+      expandAll: false,
+      layoutOptions: { expandedRows: [['A'], ['A', 'X']] },
+    });
+    expect(rowCount(view)).toBe(7);
+    expect(columnCount(view)).toBe(3);
+    expect(ariaExpanded(view, 'row', ['A'])).toBe('true');
+    expect(ariaExpanded(view, 'row', ['A', 'X'])).toBe('true');
+    expect(ariaExpanded(view, 'row', ['A', 'Y'])).toBe('false');
+    expect(ariaExpanded(view, 'column', ['2024'])).toBe('false');
+
+    // expandedRows kosong eksplisit + expandAll true: eksplisit tetap menang
+    // (baris kolaps), kolom memakai fallback expandAll (terbuka).
+    const { view: rowsCollapsed } = mount(orderCube(), {
+      expandAll: true,
+      layoutOptions: { expandedRows: [] },
+    });
+    expect(rowCount(rowsCollapsed)).toBe(3);
+    expect(columnCount(rowsCollapsed)).toBe(FULL_COLUMN_COUNT);
+    expect(ariaExpanded(rowsCollapsed, 'row', ['A'])).toBe('false');
+    expect(ariaExpanded(rowsCollapsed, 'column', ['2024'])).toBe('true');
   });
 
   it('layoutOptions.expandedRows/expandedColumns menjadi state awal per poros', () => {

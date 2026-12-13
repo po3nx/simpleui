@@ -1,6 +1,9 @@
 import { createElement } from '@simpleuijs/core';
 
-import type { PivotExpandEvent } from '../api/types.js';
+import type {
+  PivotExpandEvent,
+  PivotStateStoringOptions,
+} from '../api/types.js';
 import type { PivotCube } from '../data/cube.js';
 import type { PivotLayout, PivotLayoutOptions } from '../model/layout.js';
 
@@ -15,12 +18,19 @@ import {
   isExpanded,
   parsePivotPath,
   pivotPathKey,
+  resolveGroupPath,
   toggleExpansion,
   type PivotCellAnchor,
   type PivotExpansionAxis,
   type PivotExpansionState,
   type PivotGroupIndex,
 } from './pivot-grid-expand.js';
+import {
+  createExpansionPersistence,
+  PIVOT_STATE_VERSION,
+  type PivotExpansionPersistence,
+  type PivotStoredExpansion,
+} from './pivot-grid-state.js';
 import {
   createPivotGridA11y,
   createPivotGridKeyboard,
@@ -98,12 +108,18 @@ import {
  * Ekspansi runtime (PV-011 bagian 1, rincian di `pivot-grid-expand.ts`):
  * - Himpunan path grup terbuka per poros disimpan immutable di renderer dan
  *   diteruskan sebagai `expandedRows`/`expandedColumns` efektif ke
- *   `buildPivotLayout` pada setiap render, termasuk setelah `update()`. State
- *   awal mengikuti `layoutOptions` (daftar eksplisit) atau default semua
- *   terbuka; `expandAll` true juga berarti semua terbuka.
+ *   `buildPivotLayout` pada setiap render, termasuk setelah `update()`.
+ * - State awal per poros: daftar eksplisit di `layoutOptions` menang; bila
+ *   tidak ada, state tersimpan (persistensi) dipulihkan; bila tetap tidak ada,
+ *   `expandAll: false` berarti semua kolaps dan `true`/`undefined` berarti semua
+ *   terbuka. Bagian 1 memperlakukan `false` seperti `undefined`; bagian 2
+ *   memperbaikinya agar opsi itu benar-benar berarti.
  * - Toggle hanya berlaku untuk path grup expandable (node punya `children`).
- *   Leaf, subtotal, dan grand total no-op tanpa event dan tanpa
- *   `preventDefault`. Menutup induk tidak menghapus path turunan, sehingga
+ *   Leaf, subtotal, grand total, dan path tanpa grup no-op tanpa event dan
+ *   tanpa `preventDefault`. Toggle keyboard memakai prefix grup terdekat
+ *   (`resolveGroupPath`), sehingga grup terbuka yang diwakili entri `subtotal`
+ *   tetap bisa ditutup; klik selalu menunjuk path header secara eksplisit dan
+ *   tidak berubah. Menutup induk tidak menghapus path turunan, sehingga
  *   membuka induk kembali memulihkan subtree yang sebelumnya terbuka.
  * - Klik pada header member expandable memakai delegasi di root (header
  *   dibangun ulang setiap render). `aria-expanded` hanya dipasang pada header
@@ -114,6 +130,23 @@ import {
  * - Setelah toggle, sel aktif dipertahankan lewat path; bila path-nya hilang
  *   karena kolaps, sel pindah ke prefix terdekat yang masih tampil (mis. grup
  *   induk) atau dijepit ke batas grid baru.
+ *
+ * Persistensi state ekspansi (PV-011 bagian 2, rincian di
+ * `pivot-grid-state.ts`):
+ * - Aktif hanya bila `stateStoring.enabled` true. `restore()` berjalan di
+ *   konstruktor SEBELUM render pertama, jadi grid pertama kali tampil dengan
+ *   state yang dipulihkan (bukan sempat berkedip terbuka).
+ * - Presedensi restore: `layoutOptions.expandedRows`/`expandedColumns`
+ *   eksplisit tidak pernah ditimpa; poros yang tidak eksplisit memakai state
+ *   tersimpan; `expandAll` hanya fallback saat tidak ada state tersimpan.
+ * - Format tersimpan `{ version: 1, expandedRows, expandedColumns }` berisi
+ *   path grup (bukan baris flatten). Backend `localStorage`/`sessionStorage`/
+ *   `memory`; kegagalan baca/tulis (JSON rusak, versi beda, bentuk salah,
+ *   kuota, security error) diabaikan tanpa throw dan jatuh ke state default.
+ * - Penulisan setelah toggle memakai debounce `savingTimeout` (default
+ *   150 ms) dan di-flush oleh `destroy()` supaya tidak ada state hilang.
+ *   `update({ stateStoring })` mengganti backend: state tertunda ditulis ke
+ *   backend lama lebih dulu, lalu pegangan baru dipakai untuk toggle berikut.
  *
  * Aturan degradasi WAJIB (kompatibilitas bagian 1):
  * - Ukuran viewport diambil dari opsi `viewportHeight`/`viewportWidth`; bila
@@ -172,12 +205,20 @@ export interface PivotGridViewOptions<T = unknown> {
   /** Opsi layout saat `layout` tidak diberikan. */
   readonly layoutOptions?: PivotLayoutOptions | undefined;
   /**
-   * Buka semua grup expandable sebagai state awal. Default renderer (tanpa
-   * `layoutOptions.expandedRows`/`expandedColumns`) juga sudah semua terbuka,
-   * jadi opsi ini terutama menjaga kompatibilitas nama opsi dengan
-   * `PivotGridOptions.expandAll`; daftar eksplisit di `layoutOptions` menang.
+   * State awal ekspansi saat poros tidak diberi daftar eksplisit maupun state
+   * tersimpan. `false` = semua grup kolaps, `true`/`undefined` = semua grup
+   * terbuka (default kompatibilitas PV-010). `layoutOptions.expandedRows`/
+   * `expandedColumns` eksplisit selalu menang atas opsi ini, dan state
+   * tersimpan menang atas `expandAll` tetapi tidak atas daftar eksplisit.
    */
   readonly expandAll?: boolean | undefined;
+  /**
+   * Persistensi state ekspansi (PV-011 bagian 2). Persistensi hanya aktif bila
+   * `enabled` true; `storageKey` default `simpleui-pivot-expanded`, `type`
+   * default `localStorage`, dan `savingTimeout` default 150 ms. Kegagalan
+   * storage mematikan persistensi tanpa mengganggu toggle.
+   */
+  readonly stateStoring?: PivotStateStoringOptions | undefined;
   /** Handler grup baris/kolom yang baru dibuka (PV-011). */
   readonly onFieldValueExpanded?:
     ((event: PivotExpandEvent) => void) | undefined;
@@ -293,6 +334,7 @@ function mergeOptions<T>(
     layout: mergeLayout(current, next),
     layoutOptions: mergeField(next.layoutOptions, current.layoutOptions),
     expandAll: mergeField(next.expandAll, current.expandAll),
+    stateStoring: mergeField(next.stateStoring, current.stateStoring),
     onFieldValueExpanded: mergeField(
       next.onFieldValueExpanded,
       current.onFieldValueExpanded,
@@ -357,10 +399,20 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   #rowGroups: PivotGroupIndex | null = null;
   /** Indeks grup expandable poros kolom dari layout terakhir. */
   #columnGroups: PivotGroupIndex | null = null;
+  /** Pegangan persistensi state ekspansi; `null` = tidak aktif. */
+  #persistence: PivotExpansionPersistence | null;
 
   constructor(options: PivotGridViewOptions<T>) {
     this.#options = options;
-    this.#expansion = createExpansionState(options.layoutOptions);
+    // Persistensi dibuat dan dipulihkan SEBELUM render pertama supaya grid
+    // langsung tampil dengan state tersimpan. `expandAll` hanya fallback, dan
+    // daftar eksplisit di `layoutOptions` tetap menang (lihat createExpansionState).
+    this.#persistence = createExpansionPersistence(options.stateStoring);
+    this.#expansion = createExpansionState(
+      options.layoutOptions,
+      options.expandAll,
+      this.#persistence?.restore() ?? null,
+    );
     this.#instanceId = nextPivotGridInstanceId();
     this.element = createElement('div', { className: 'sui-pivot__grid' });
     this.#mode = resolveScrollMode(options.container, options.managedScroll);
@@ -389,16 +441,32 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   update(options?: PivotGridViewUpdateOptions<T>): void {
     if (this.#destroyed) return;
     this.#options = mergeOptions(this.#options, options);
+    // Opsi `stateStoring` baru mengganti backend. State tertunda ditulis ke
+    // backend lama lebih dulu (tidak ada penulisan yang hilang), lalu pegangan
+    // baru dipakai; state di memori tidak di-restore ulang agar update ini
+    // tidak menimpa interaksi yang sedang berjalan.
+    if (options?.stateStoring !== undefined) {
+      this.#persistence?.dispose();
+      this.#persistence = createExpansionPersistence(
+        this.#options.stateStoring,
+      );
+    }
     // Data/opsi layout baru berarti state ekspansi lama (path dari cube lama)
-    // tidak relevan lagi; mulai dari state awal opsi yang baru.
+    // tidak relevan lagi; mulai dari state awal opsi yang baru. Restore dari
+    // storage tidak diulang di sini karena state memori adalah yang terbaru.
+    let resetExpansion = false;
     if (
       options !== undefined &&
       (options.cube !== undefined ||
         options.layoutOptions !== undefined ||
         options.expandAll !== undefined)
     ) {
-      this.#expansion = createExpansionState(this.#options.layoutOptions);
+      this.#expansion = createExpansionState(
+        this.#options.layoutOptions,
+        this.#options.expandAll,
+      );
       this.#anchor = null;
+      resetExpansion = true;
     }
     // Opsi `managedScroll` boleh berubah saat update; ganti target listener
     // dan buang sinkronisasi lama supaya tidak ada listener menggantung.
@@ -411,11 +479,19 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
       this.#disposeScroll();
     }
     this.#render();
+    // Reset state juga mengganti nilai yang tersimpan: tulis state baru setelah
+    // render (indeks grup baru sudah tersedia) agar penulisan tertunda dari
+    // data lama tidak tertinggal di storage.
+    if (resetExpansion) this.#persist();
   }
 
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    // Flush state ekspansi yang masih tertunda (debounce) sebelum pegangan
+    // persistensi dilepas, supaya toggle terakhir tidak hilang.
+    this.#persistence?.dispose();
+    this.#persistence = null;
     this.#keyboard.dispose();
     this.#a11y.dispose();
     this.element.removeEventListener('click', this.#onClick);
@@ -534,18 +610,29 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   }
 
   /**
-   * Toggle dari keyboard: node baris/kolom aktif harus entri `member` yang
-   * path-nya grup expandable. Leaf (member tanpa children), subtotal, dan
-   * grand total tidak punya grup pada dirinya sendiri sehingga no-op — sesuai
-   * semantik `toggle(axis, path)`.
+   * Toggle dari keyboard: cari grup expandable terdekat dari path entri baris/
+   * kolom aktif (prefix terpanjang, lihat `resolveGroupPath`).
+   *
+   * Ini penting untuk toggle DUA ARAH. Grup yang sedang terbuka tidak punya
+   * entri `member` sendiri: entri visible-nya adalah `subtotal` (atau tidak ada
+   * sama sekali saat `showSubtotals` false). Dulu fungsi ini mensyaratkan
+   * `kind === 'member'`, sehingga Enter pada baris/kolom subtotal tidak bisa
+   * menutup grup yang sudah terbuka. Dengan resolusi prefix, sel aktif di
+   * subtotal grup atau di keturunannya men-toggle grup terdekat — membuka saat
+   * kolaps dan menutup saat terbuka. Grand total (path kosong) dan leaf tanpa
+   * induk grup tetap no-op.
    */
   #toggleFromActive(cell: PivotActiveCell, axis: PivotExpansionAxis): boolean {
     const layout = this.#layout;
     if (layout === null) return false;
     const node =
       axis === 'row' ? layout.rows[cell.row] : layout.columns[cell.column];
-    if (node === undefined || node.kind !== 'member') return false;
-    return this.#toggle(axis, node.path);
+    if (node === undefined) return false;
+    const groups = axis === 'row' ? this.#rowGroups : this.#columnGroups;
+    if (groups === null) return false;
+    const path = resolveGroupPath(node.path, groups);
+    if (path === null) return false;
+    return this.#toggle(axis, path);
   }
 
   /**
@@ -580,7 +667,35 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#render();
     this.#anchor = null;
     this.#keepActiveVisible();
+    this.#persist();
     return true;
+  }
+
+  /**
+   * Path grup terbuka satu poros untuk disimpan. Poros yang masih `undefined`
+   * (semua grup terbuka) dimaterialisasi dari indeks grup layout terakhir:
+   * format tersimpan butuh daftar path konkret dan tidak boleh memakai baris
+   * hasil flatten yang bergantung pada opsi layout.
+   */
+  #expandedPaths(axis: PivotExpansionAxis): readonly (readonly string[])[] {
+    const index = axis === 'row' ? this.#rowGroups : this.#columnGroups;
+    const current =
+      axis === 'row' ? this.#expansion.rows : this.#expansion.columns;
+    const paths = current === undefined ? index?.values() : current.values();
+    if (paths === undefined) return [];
+    return [...paths].map((path) => [...path]);
+  }
+
+  /** Jadwalkan penulisan state ekspansi (debounce ditangani modul persistensi). */
+  #persist(): void {
+    const persistence = this.#persistence;
+    if (persistence === null) return;
+    const state: PivotStoredExpansion = {
+      version: PIVOT_STATE_VERSION,
+      expandedRows: this.#expandedPaths('row'),
+      expandedColumns: this.#expandedPaths('column'),
+    };
+    persistence.schedule(state);
   }
 
   /** Anchor path sel aktif dari layout terakhir; `null` bila belum ada. */
