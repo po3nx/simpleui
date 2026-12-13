@@ -10,6 +10,7 @@ import {
   type PivotHeaderCell,
   type PivotLayout,
   type PivotLayoutNode,
+  type PivotLayoutNodeKind,
 } from '../model/layout.js';
 import type { PivotWindow } from '../model/viewport.js';
 
@@ -44,6 +45,12 @@ import {
   applyStickyCorner,
   applyStickyRowHeaderCell,
 } from './pivot-grid-scroll.js';
+import {
+  totalDataCellClassName,
+  totalHeaderAriaLabel,
+  totalHeaderClassName,
+  totalRowClassName,
+} from './pivot-grid-totals.js';
 import type { PivotGridViewOptions } from './pivot-grid-view.js';
 
 const DEFAULT_GRAND_TOTAL_LABEL = 'Grand total';
@@ -155,8 +162,10 @@ interface ExpansionHeaderContext {
   readonly expansion: PivotExpansionState;
 }
 
-function createRow(rowIndex: number): HTMLElement {
-  const row = createElement('div', { className: 'sui-pivot__row' });
+function createRow(rowIndex: number, kind?: PivotLayoutNodeKind): HTMLElement {
+  const row = createElement('div', {
+    className: kind === undefined ? 'sui-pivot__row' : totalRowClassName(kind),
+  });
   setAttributes(row, { role: 'row', 'aria-rowindex': rowIndex });
   return row;
 }
@@ -203,7 +212,7 @@ function createColumnHeaderCell(
 ): HTMLElement {
   const { rowLevels, grandTotalLabel, columnShift, columnWidths } = context;
   const header = createElement('div', {
-    className: 'sui-pivot__header-cell',
+    className: totalHeaderClassName(entry.cell),
     text: headerText(entry.cell, grandTotalLabel),
   });
   setAttributes(header, {
@@ -211,6 +220,7 @@ function createColumnHeaderCell(
     'aria-colindex': rowLevels + entry.start + 1,
     'aria-colspan': entry.span,
     'aria-rowspan': entry.cell.rowSpan,
+    'aria-label': totalHeaderAriaLabel(entry.cell, grandTotalLabel),
     'data-pivot-kind': entry.cell.kind,
     'data-field-id': entry.cell.fieldId,
     'data-depth': entry.cell.depth,
@@ -240,7 +250,7 @@ function createRowHeaderCell(
 ): HTMLElement {
   const { level, grandTotalLabel } = context;
   const header = createElement('div', {
-    className: 'sui-pivot__header-cell',
+    className: totalHeaderClassName(entry.cell),
     text: headerText(entry.cell, grandTotalLabel),
   });
   setAttributes(header, {
@@ -248,6 +258,7 @@ function createRowHeaderCell(
     'aria-colindex': level + 1,
     'aria-colspan': entry.cell.colSpan,
     'aria-rowspan': entry.span,
+    'aria-label': totalHeaderAriaLabel(entry.cell, grandTotalLabel),
     'data-pivot-kind': entry.cell.kind,
     'data-field-id': entry.cell.fieldId,
     'data-depth': entry.cell.depth,
@@ -331,7 +342,7 @@ function createDataCell<T>(
       ? null
       : cubeCell?.values[context.measureId];
   const cell = createElement('div', {
-    className: 'sui-pivot__cell',
+    className: totalDataCellClassName(row, column),
     text: value === null || value === undefined ? '' : String(value),
   });
   const active = context.activeCell;
@@ -389,7 +400,7 @@ function buildBodyBand<T>(
   const rowHeaderCells = indexHeaderCells(headerWindow.rowHeaders.levels);
   let rowIndex = window.rowStart;
   for (const rowNode of window.rows) {
-    const row = createRow(columnLevels + rowIndex + 1);
+    const row = createRow(columnLevels + rowIndex + 1, rowNode.kind);
     for (let level = 0; level < rowLevels; level += 1) {
       const cell = rowHeaderCells[level]?.get(rowIndex);
       // Hanya anchor yang dirender; baris lain ditutupi `rowSpan` sel ini.
