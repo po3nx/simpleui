@@ -119,6 +119,15 @@
   font-weight: var(--sui-font-weight-semibold);
 }
 
+/*
+ * Hanya header member yang benar-benar grup expandable (PV-011) yang mendapat
+ * `data-pivot-expandable`; leaf/subtotal/grand total tidak. Kursor pointer
+ * karena itu tidak pernah muncul pada header yang tidak reaktif.
+ */
+.sui-pivot__header-cell[data-pivot-expandable='true'] {
+  cursor: pointer;
+}
+
 .sui-pivot__cell {
   background: var(--sui-color-bg-surface);
   color: var(--sui-color-text-primary);
