@@ -1,8 +1,10 @@
 import type { PivotExpandEvent } from '../api/types.js';
 import type { PivotLayoutNode, PivotLayoutOptions } from '../model/layout.js';
 
+import type { PivotStoredExpansion } from './pivot-grid-state.js';
+
 /**
- * State ekspansi runtime renderer PivotGrid (PV-011 bagian 1) — modul internal.
+ * State ekspansi runtime renderer PivotGrid (PV-011 bagian 1 + 2) — internal.
  *
  * Renderer memelihara himpunan path grup yang terbuka untuk poros baris dan
  * kolom. Himpunan itu immutable: setiap perubahan menghasilkan objek baru,
@@ -10,21 +12,36 @@ import type { PivotLayoutNode, PivotLayoutOptions } from '../model/layout.js';
  * luar. Kunci path memakai JSON (`pivotPathKey`) karena segmen member boleh
  * memuat karakter pemisah apa pun; JSON tidak ambigu untuk itu.
  *
- * Aturan state awal (dipilih agar kompatibel dengan PV-010):
- * - `layoutOptions.expandedRows`/`expandedColumns` diberikan → daftar itu
- *   menjadi state awal poros tersebut. Daftar kosong berarti semua grup poros
- *   itu kolaps (perilaku `buildPivotLayout`).
- * - `expandAll` true → semua grup expandable terbuka. Nilai itu TIDAK perlu
- *   daftar konkret: state `undefined` sudah berarti "semua grup terbuka",
- *   persis seperti default kompatibilitas PV-010. `expandAll` false juga
- *   mengikuti default itu (bukan "kolaps semua") karena PV-010 selalu merender
- *   semua grup terbuka; perubahan default akan mematahkan tes lama.
- * - Tanpa keduanya → `undefined` = semua grup terbuka.
+ * Aturan state awal per poros, dari yang paling kuat:
+ * 1. `layoutOptions.expandedRows`/`expandedColumns` diberikan eksplisit →
+ *    daftar itu yang dipakai, termasuk daftar kosong (semua grup poros itu
+ *    kolaps). Pemanggil selalu menang atas sumber lain.
+ * 2. State tersimpan hasil persistensi (`createExpansionPersistence`) yang
+ *    sudah lolos validasi → dipulihkan, tetapi hanya untuk poros yang tidak
+ *    diberi daftar eksplisit di poin 1. Dengan begitu restore tidak pernah
+ *    menimpa opsi pemanggil, sementara `expandAll` tetap menjadi fallback.
+ * 3. `expandAll` false → state awal kosong: SEMUA grup poros itu kolaps.
+ * 4. `expandAll` true atau tidak diisi (`undefined`) → `undefined` = semua grup
+ *    terbuka, yaitu default kompatibilitas PV-010/`buildPivotLayout`. Nilai
+ *    `true` tidak perlu daftar konkret karena `undefined` sudah berarti itu.
+ *
+ * Perubahan perilaku bagian 2: `expandAll: false` kini berarti "semua kolaps".
+ * Bagian 1 memperlakukannya sama seperti `undefined` (semua terbuka), sehingga
+ * opsi itu tidak pernah berpengaruh. Semantik baru inilah yang membuat opsi
+ * tersebut berguna dan sesuai namanya; tes bagian 1 yang mengunci perilaku lama
+ * sudah diperbarui.
  *
  * Semantik toggle (dipakai `pivot-grid-view.ts`):
  * - Hanya path yang benar-benar grup expandable (ada di tree dan punya
  *   `children`) yang boleh di-toggle; leaf, subtotal, grand total, dan path
- *   tak dikenal adalah no-op.
+ *   tak dikenal adalah no-op. Indeks grup dibangun dari `rowTree`/`columnTree`
+ *   (struktur penuh), bukan dari entri visible, sehingga grup yang sedang
+ *   terbuka tetap bisa ditutup meskipun entri visible-nya berupa `subtotal`.
+ * - Toggle dari keyboard memakai `resolveGroupPath`: path sel aktif dicocokkan
+ *   dengan prefix terpanjang yang menunjuk grup expandable. Ini yang membuat
+ *   toggle dua arah — grup terbuka diwakili baris/kolom `subtotal` (atau tidak
+ *   punya entri sendiri saat `showSubtotals` false), jadi tanpa pencarian
+ *   prefix keyboard hanya bisa membuka dan tidak pernah menutup.
  * - Menutup induk TIDAK menghapus path turunan dari himpunan. Turunan tetap
  *   tersimpan dan otomatis muncul lagi saat induk dibuka (lihat tes nested).
  *   Ini juga alasan state awal `undefined` dimaterialisasi menjadi seluruh grup
@@ -91,13 +108,30 @@ function toGroupIndex(
   return index;
 }
 
-/** State awal dari opsi layout; masing-masing poros berdiri sendiri. */
+/**
+ * State awal dari opsi layout, `expandAll`, dan state tersimpan; masing-masing
+ * poros berdiri sendiri. Presedensi: daftar eksplisit > state tersimpan >
+ * `expandAll` (`false` = semua kolaps, `true`/`undefined` = semua terbuka).
+ */
 export function createExpansionState(
   layoutOptions?: PivotLayoutOptions,
+  expandAll?: boolean,
+  restored?: PivotStoredExpansion | null,
 ): PivotExpansionState {
+  // `expandAll: false` menghasilkan himpunan kosong (bukan `undefined`) karena
+  // `undefined` berarti "semua grup terbuka". Himpunan kosong inilah yang
+  // diteruskan ke `buildPivotLayout` sebagai `expandedRows: []`.
+  const fallback = (): PivotGroupIndex | undefined =>
+    expandAll === false ? new Map<string, readonly string[]>() : undefined;
   return {
-    rows: toGroupIndex(layoutOptions?.expandedRows),
-    columns: toGroupIndex(layoutOptions?.expandedColumns),
+    rows:
+      toGroupIndex(layoutOptions?.expandedRows) ??
+      toGroupIndex(restored?.expandedRows) ??
+      fallback(),
+    columns:
+      toGroupIndex(layoutOptions?.expandedColumns) ??
+      toGroupIndex(restored?.expandedColumns) ??
+      fallback(),
   };
 }
 
@@ -123,6 +157,27 @@ export function collectPivotGroups(
   const index = new Map<string, readonly string[]>();
   collectInto(tree, index);
   return index;
+}
+
+/**
+ * Grup expandable terdekat dari path sebuah entri visible: prefix terpanjang
+ * (termasuk path penuh) yang ada di indeks grup. `null` bila tidak ada prefix
+ * yang menunjuk grup — grand total (path kosong) dan leaf tanpa induk grup.
+ *
+ * Dipakai toggle keyboard (PV-011 bagian 2): grup yang terbuka diwakili entri
+ * `subtotal` dan tidak punya entri `member` sendiri, sedangkan grup yang kolaps
+ * tampil sebagai `member`. Mencari prefix, bukan hanya mencocokkan path penuh,
+ * membuat satu sel aktif bisa membuka DAN menutup grup yang sama.
+ */
+export function resolveGroupPath(
+  path: readonly string[],
+  groups: PivotGroupIndex,
+): readonly string[] | null {
+  for (let length = path.length; length >= 1; length -= 1) {
+    const groupPath = groups.get(pivotPathKey(path.slice(0, length)));
+    if (groupPath !== undefined) return groupPath;
+  }
+  return null;
 }
 
 /** Apakah grup dengan kunci ini terbuka pada state sekarang. */
