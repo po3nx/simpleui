@@ -6,7 +6,7 @@
  * PV-008/PV-009: layout engine dan jendela virtualisasi (dasar renderer).
  * PV-010: renderer masih internal; modul view belum diekspor.
  */
-export const PIVOTGRID_VERSION = '1.1.2';
+export const PIVOTGRID_VERSION = '1.2.0';
 
 export type {
   PivotCellClickEvent,

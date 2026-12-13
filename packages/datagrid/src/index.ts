@@ -1,7 +1,7 @@
 /**
  * @simpleuijs/datagrid — tipe publik (DG-002). Implementasi dimulai DG-010.
  */
-export const DATAGRID_VERSION = '1.1.2';
+export const DATAGRID_VERSION = '1.2.0';
 
 export { DataGridError, isDataGridError } from './errors.js';
 export {
