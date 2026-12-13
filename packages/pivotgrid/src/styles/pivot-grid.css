@@ -135,6 +135,56 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Total (PV-012): baris/kolom subtotal dan grand total dibedakan dari data
+ * biasa. Pembeda TIDAK bergantung pada warna saja — bobot font naik dan border
+ * tebal menandai batas total — sehingga tetap terbedakan pada tema kontras
+ * tinggi yang menyamakan latar permukaan. Semua nilai dari token tema, tidak
+ * ada warna hardcode.
+ */
+.sui-pivot__header-cell--subtotal,
+.sui-pivot__header-cell--grand-total {
+  font-weight: var(--sui-font-weight-bold);
+  background: var(--sui-color-bg-hover);
+}
+
+.sui-pivot__header-cell--grand-total {
+  background: var(--sui-color-bg-selected);
+}
+
+/* Arah border batas mengikuti poros: kolom total di kiri, baris total di atas. */
+.sui-pivot__header-cell[role='columnheader'].sui-pivot__header-cell--subtotal,
+.sui-pivot__header-cell[role='columnheader'].sui-pivot__header-cell--grand-total {
+  border-inline-start: var(--sui-border-width-thick) solid
+    var(--sui-color-border-strong);
+}
+
+.sui-pivot__header-cell[role='rowheader'].sui-pivot__header-cell--subtotal,
+.sui-pivot__header-cell[role='rowheader'].sui-pivot__header-cell--grand-total {
+  border-block-start: var(--sui-border-width-thick) solid
+    var(--sui-color-border-strong);
+}
+
+.sui-pivot__cell--total {
+  font-weight: var(--sui-font-weight-semibold);
+  background: var(--sui-color-bg-subtle);
+}
+
+.sui-pivot__cell--grand-total {
+  font-weight: var(--sui-font-weight-bold);
+  background: var(--sui-color-bg-selected);
+}
+
+.sui-pivot__cell--row-total {
+  border-block-start: var(--sui-border-width-thick) solid
+    var(--sui-color-border-strong);
+}
+
+.sui-pivot__cell--column-total {
+  border-inline-start: var(--sui-border-width-thick) solid
+    var(--sui-color-border-strong);
+}
+
 /* Lebar kolom: var root untuk `columnWidth`, var sel untuk `columnWidths`. */
 .sui-pivot__header-cell[role='columnheader'],
 .sui-pivot__cell[role='gridcell'] {
