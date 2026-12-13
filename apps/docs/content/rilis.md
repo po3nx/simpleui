@@ -1,7 +1,7 @@
 # Panduan Rilis & Publikasi npm
 
 Panduan ini menjelaskan alur rilis SimpleUI dari persiapan sampai paket
-tersedia di npm dan CDN. Ditulis berdasarkan rilis **1.1.2**.
+tersedia di npm dan CDN. Ditulis berdasarkan rilis **1.2.0**.
 
 ## 1. Konsep yang perlu dipahami
 
@@ -11,7 +11,7 @@ tersedia di npm dan CDN. Ditulis berdasarkan rilis **1.1.2**.
 | **Organisasi**     | Grup pemilik scope; akun Anda harus owner/admin                 |
 | **Granular token** | Token npm dengan izin terbatas untuk publish                    |
 | **Changesets**     | Catatan perubahan → menentukan versi dan changelog              |
-| **Tag git**        | Penanda commit rilis (`v1.1.2`); memicu workflow Release        |
+| **Tag git**        | Penanda commit rilis (`v1.2.0`); memicu workflow Release        |
 | **Provenance**     | Bukti kriptografis bahwa paket dibangun dari commit GitHub      |
 | **CDN**            | unpkg/jsDelivr menyajikan file dari tarball npm secara otomatis |
 
@@ -135,6 +135,10 @@ pnpm release:smoke
 `release:smoke` mengemas **11 tarball**, memasangnya di aplikasi bersih, lalu
 memeriksa API publik dan empat adapter.
 
+Sejak 1.2.0, `@simpleuijs/pivotgrid` mengekspor API model
+(`buildPivotLayout`, `computePivotWindow`, dan `computePivotHeaderWindow`) agar
+konsumen dapat membangun layout dan virtual window sendiri tanpa renderer.
+
 Commit semua perubahan versi, lalu merge PR rilis ke `main`.
 
 ## 5. Tag dan jalankan Release
@@ -142,8 +146,8 @@ Commit semua perubahan versi, lalu merge PR rilis ke `main`.
 ```bash
 git checkout main
 git pull --ff-only
-git tag -a v1.1.2 -m "SimpleUI 1.1.2"
-git push origin v1.1.2
+git tag -a v1.2.0 -m "SimpleUI 1.2.0"
+git push origin v1.2.0
 ```
 
 Tag memicu `.github/workflows/release.yml`:
@@ -171,7 +175,7 @@ npm access list packages @simpleuijs
 pnpm release:cdn
 ```
 
-Semua paket harus `latest: 1.1.2` (atau versi rilis). CDN bisa butuh beberapa
+Semua paket harus `latest: 1.2.0` (atau versi rilis). CDN bisa butuh beberapa
 menit untuk propagasi.
 
 ### Propagasi CDN
@@ -186,7 +190,7 @@ Cek instalasi bersih:
 ```bash
 mkdir /tmp/simpleui-check && cd /tmp/simpleui-check
 npm init -y
-npm install @simpleuijs/datagrid@1.1.2
+npm install @simpleuijs/datagrid@1.2.0
 node -e "import('@simpleuijs/datagrid').then(m => console.log(Object.keys(m).length))"
 ```
 
@@ -198,7 +202,7 @@ node -e "import('@simpleuijs/datagrid').then(m => console.log(Object.keys(m).len
 | `E401`                 | Token invalid/expired              | Buat token baru, update secret                    |
 | `E403`                 | Scope/izin kurang                  | Pastikan owner org dan scope `@simpleuijs`        |
 | Publish 422 provenance | `repository.url` kosong            | Isi `repository` di semua `package.json`          |
-| `0.0.0-stage`          | Placeholder publish pertama npm    | Normal; tunggu/approve sampai `latest` 1.1.2      |
+| `0.0.0-stage`          | Placeholder publish pertama npm    | Normal; tunggu/approve sampai `latest` 1.2.0      |
 | CDN 404                | Propagasi atau nama file berbeda   | Cek `styles.min.css` untuk jsDelivr, tunggu retry |
 | Versi sudah ada        | `npm publish` tidak boleh menimpa  | Naikkan patch/minor, tag baru                     |
 | Tag sudah dipakai      | Tag tidak boleh menunjuk dua rilis | Buat tag versi baru                               |
