@@ -1,46 +1,56 @@
-import type { PivotField, PivotFieldArea } from '../api/types.js';
+import type { PivotField } from '../api/types.js';
 import {
   movePivotField,
   reorderPivotField,
   type PivotFieldMoveResult,
 } from '../model/field-moves.js';
+import {
+  PIVOT_FIELD_CHOOSER_AREA_LABELS,
+  PIVOT_FIELD_CHOOSER_AREA_ORDER,
+  PIVOT_FIELD_CHOOSER_FIELD_SELECTOR,
+  findPivotFieldChooserButton,
+  isPivotFieldChooserAreaKey,
+  isPivotFieldChooserReorderKey,
+  pivotFieldChooserFieldsChanged,
+  renderPivotFieldChooserBody,
+  resolvePivotFieldChooserFieldId,
+} from './pivot-field-chooser-dom.js';
+import {
+  PIVOT_CHOOSER_DRAG_THRESHOLD,
+  PIVOT_CHOOSER_FIELD_DRAGGING_CLASS,
+  resolvePivotDropTarget,
+  samePivotDropTarget,
+  setPivotDropIndicator,
+  type PivotChooserDrag,
+  type PivotDropTarget,
+} from './pivot-field-chooser-drag.js';
 
 /**
- * Dialog field chooser PivotGrid (PV-013 bagian 1) — modul internal.
+ * Dialog field chooser PivotGrid (PV-013 bagian 1 & 2) — modul internal.
  *
- * Komponen murni DOM tanpa drag dan tanpa focus trap. Ia menerima daftar
- * field, menampilkan kelompok per area sesuai urutan array, dan memanggil
- * `onChange(nextFields)` setelah aksi keyboard yang sah. Chooser TIDAK
- * membangun ulang cube/layout; pemanggil yang melakukannya.
+ * Komponen murni DOM: menerima daftar field, menampilkan kelompok per area
+ * sesuai urutan array, dan memanggil `onChange(nextFields)` setelah aksi yang
+ * sah. Chooser TIDAK membangun ulang cube/layout; pemanggil yang melakukannya.
  *
  * Peta keyboard saat fokus pada tombol field:
  * - `Alt+ArrowLeft` / `Alt+ArrowRight`: pindah ke area sebelumnya/berikutnya
  *   dengan urutan berputar row → column → data → filter → hidden → row.
  *   Field disisipkan di akhir area tujuan.
  * - `ArrowUp` / `ArrowDown`: geser urutan naik/turun di dalam area yang sama.
- * - `Escape`: sembunyikan dialog dan panggil `onClose` bila ada.
+ * - `Escape`: sembunyikan dialog, kembalikan fokus, dan panggil `onClose`.
+ *
+ * Drag memakai pointer events agar dapat diuji di browser headless:
+ * - Beda area: `movePivotField` menyisipkan field di akhir area tujuan.
+ * - Area sama: `reorderPivotField` memindahkan field ke posisi drop.
+ * Indikator drop-target berupa kelas dan atribut data pada area/item.
+ *
+ * Dialog bersifat modal: `aria-modal="true"`, fokus awal ke field pertama
+ * (atau dialog bila tidak ada field), Tab/Shift+Tab berputar di dalam dialog,
+ * klik di luar menutup, dan fokus dikembalikan ke elemen sebelumnya.
  *
  * Semua teks ditulis lewat `textContent` (tanpa `innerHTML`). Aksi tidak sah
  * tidak memanggil `onChange`; pesannya ditampilkan di region status.
  */
-
-const AREA_ORDER: readonly PivotFieldArea[] = [
-  'row',
-  'column',
-  'data',
-  'filter',
-  'hidden',
-];
-
-const AREA_LABELS: Readonly<Record<PivotFieldArea, string>> = {
-  row: 'Baris',
-  column: 'Kolom',
-  data: 'Data',
-  filter: 'Filter',
-  hidden: 'Tersembunyi',
-};
-
-const FIELD_SELECTOR = '.sui-pivot__chooser-field';
 
 let chooserSequence = 0;
 
@@ -57,116 +67,6 @@ export interface PivotFieldChooser<T = unknown> {
   destroy(): void;
 }
 
-function createFieldButton<T>(
-  doc: Document,
-  field: PivotField<T>,
-): HTMLButtonElement {
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.className = 'sui-pivot__chooser-field';
-  button.textContent = field.caption;
-  button.dataset['fieldId'] = field.id;
-  return button;
-}
-
-function createAreaSection<T>(
-  doc: Document,
-  area: PivotFieldArea,
-  areaFields: readonly PivotField<T>[],
-  idPrefix: string,
-): HTMLElement {
-  const section = doc.createElement('section');
-  section.className = 'sui-pivot__chooser-area';
-  section.dataset['area'] = area;
-  const heading = doc.createElement('h3');
-  heading.id = `${idPrefix}-area-${area}`;
-  heading.className = 'sui-pivot__chooser-area-title';
-  heading.textContent = AREA_LABELS[area];
-  section.setAttribute('aria-labelledby', heading.id);
-  section.append(heading);
-  if (areaFields.length === 0) {
-    const empty = doc.createElement('p');
-    empty.className = 'sui-pivot__chooser-empty';
-    empty.textContent = 'Tidak ada field.';
-    section.append(empty);
-    return section;
-  }
-  const list = doc.createElement('ul');
-  list.className = 'sui-pivot__chooser-list';
-  for (const field of areaFields) {
-    const item = doc.createElement('li');
-    item.className = 'sui-pivot__chooser-item';
-    item.append(createFieldButton(doc, field));
-    list.append(item);
-  }
-  section.append(list);
-  return section;
-}
-
-function renderBody<T>(
-  body: HTMLElement,
-  fields: readonly PivotField<T>[],
-  doc: Document,
-  idPrefix: string,
-): void {
-  const sections = AREA_ORDER.map((area) =>
-    createAreaSection(
-      doc,
-      area,
-      fields.filter((field) => field.area === area),
-      idPrefix,
-    ),
-  );
-  body.replaceChildren(...sections);
-}
-
-function findFieldButton(
-  container: ParentNode,
-  fieldId: string,
-): HTMLButtonElement | undefined {
-  const buttons = container.querySelectorAll<HTMLButtonElement>(FIELD_SELECTOR);
-  for (const button of buttons) {
-    if (button.dataset['fieldId'] === fieldId) return button;
-  }
-  return undefined;
-}
-
-function resolveFieldId(event: KeyboardEvent): string | undefined {
-  const target = event.target as HTMLElement | null;
-  const button = target?.closest<HTMLButtonElement>(FIELD_SELECTOR) ?? null;
-  return button?.dataset['fieldId'];
-}
-
-function isAreaKey(event: KeyboardEvent): boolean {
-  return (
-    event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-  );
-}
-
-function isReorderKey(event: KeyboardEvent): boolean {
-  return (
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-  );
-}
-
-function fieldsChanged<T>(
-  previous: readonly PivotField<T>[],
-  next: readonly PivotField<T>[],
-): boolean {
-  if (previous.length !== next.length) return true;
-  return next.some((field, index) => {
-    const before = previous[index];
-    return (
-      before === undefined ||
-      before.id !== field.id ||
-      before.area !== field.area
-    );
-  });
-}
-
 class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
   readonly element: HTMLElement;
   readonly #doc: Document;
@@ -176,6 +76,10 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
   readonly #status: HTMLElement;
   #fields: readonly PivotField<T>[];
   #destroyed = false;
+  #globalsBound = false;
+  #returnFocus: HTMLElement | null = null;
+  #suppressClick = false;
+  #drag: PivotChooserDrag | null = null;
 
   constructor(options: PivotFieldChooserOptions<T>) {
     this.#options = options;
@@ -189,7 +93,9 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
     this.element = doc.createElement('div');
     this.element.className = 'sui-pivot__chooser';
     this.element.setAttribute('role', 'dialog');
+    this.element.setAttribute('aria-modal', 'true');
     this.element.setAttribute('aria-labelledby', this.#titleId);
+    this.element.tabIndex = -1;
 
     const title = doc.createElement('h2');
     title.id = this.#titleId;
@@ -199,7 +105,7 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
     const help = doc.createElement('p');
     help.className = 'sui-pivot__chooser-help';
     help.textContent =
-      'Alt+Panah Kiri/Kanan: pindah area; Panah Atas/Bawah: geser urutan; Escape: tutup.';
+      'Seret field untuk memindah area atau urutan; Alt+Panah Kiri/Kanan: pindah area; Panah Atas/Bawah: geser urutan; Escape: tutup.';
 
     this.#body = doc.createElement('div');
     this.#body.className = 'sui-pivot__chooser-body';
@@ -207,16 +113,27 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
     this.#status.className = 'sui-pivot__chooser-status';
     this.#status.setAttribute('role', 'status');
     this.#status.setAttribute('aria-live', 'polite');
+    this.#status.setAttribute('aria-atomic', 'true');
 
     this.element.append(title, help, this.#body, this.#status);
     this.element.addEventListener('keydown', this.#onKeyDown);
+    this.element.addEventListener('pointerdown', this.#onPointerDown);
+    this.element.addEventListener('click', this.#onClick, true);
+    this.#returnFocus = this.#captureReturnFocus();
+    this.#bindGlobal();
     this.#render();
+    this.#scheduleInitialFocus();
   }
 
   #render(focusFieldId?: string): void {
-    renderBody(this.#body, this.#fields, this.#doc, this.#titleId);
+    renderPivotFieldChooserBody(
+      this.#body,
+      this.#fields,
+      this.#doc,
+      this.#titleId,
+    );
     if (focusFieldId === undefined) return;
-    findFieldButton(this.#body, focusFieldId)?.focus();
+    findPivotFieldChooserButton(this.#body, focusFieldId)?.focus();
   }
 
   #setStatus(message: string): void {
@@ -225,8 +142,77 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
 
   #activeFieldId(): string | undefined {
     const active = this.#doc.activeElement as HTMLElement | null;
-    const button = active?.closest<HTMLButtonElement>(FIELD_SELECTOR);
+    const button = active?.closest<HTMLButtonElement>(
+      PIVOT_FIELD_CHOOSER_FIELD_SELECTOR,
+    );
     return button?.dataset['fieldId'];
+  }
+
+  #captureReturnFocus(): HTMLElement | null {
+    const active = this.#doc.activeElement;
+    if (
+      active === null ||
+      active === this.#doc.body ||
+      active === this.#doc.documentElement ||
+      this.element.contains(active)
+    ) {
+      return null;
+    }
+    return active as HTMLElement;
+  }
+
+  #focusInitial(): void {
+    const first = this.#body.querySelector<HTMLButtonElement>(
+      PIVOT_FIELD_CHOOSER_FIELD_SELECTOR,
+    );
+    if (first) {
+      first.focus();
+      return;
+    }
+    this.element.focus();
+  }
+
+  #scheduleInitialFocus(): void {
+    const focusIfNeeded = (): void => {
+      if (this.#destroyed || this.element.hidden) return;
+      if (!this.element.isConnected) return;
+      if (this.element.contains(this.#doc.activeElement)) return;
+      this.#focusInitial();
+    };
+    if (this.element.isConnected) focusIfNeeded();
+    else queueMicrotask(focusIfNeeded);
+  }
+
+  #focusableElements(): HTMLButtonElement[] {
+    return [
+      ...this.#body.querySelectorAll<HTMLButtonElement>(
+        PIVOT_FIELD_CHOOSER_FIELD_SELECTOR,
+      ),
+    ];
+  }
+
+  #restoreFocus(): void {
+    const target = this.#returnFocus;
+    this.#returnFocus = null;
+    if (target === null || !target.isConnected) return;
+    if (target === this.#doc.activeElement) return;
+    target.focus();
+  }
+
+  #bindGlobal(): void {
+    if (this.#globalsBound) return;
+    this.#globalsBound = true;
+    this.#doc.addEventListener('keydown', this.#onDocumentKeyDown);
+    this.#doc.addEventListener('focusin', this.#onDocumentFocusIn);
+    this.#doc.addEventListener('pointerdown', this.#onDocumentPointerDown);
+  }
+
+  #unbindGlobal(): void {
+    if (!this.#globalsBound) return;
+    this.#globalsBound = false;
+    this.#doc.removeEventListener('keydown', this.#onDocumentKeyDown);
+    this.#doc.removeEventListener('focusin', this.#onDocumentFocusIn);
+    this.#doc.removeEventListener('pointerdown', this.#onDocumentPointerDown);
   }
 
   #apply(
@@ -240,7 +226,7 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
     }
     const previous = this.#fields;
     this.#fields = result.fields;
-    if (!fieldsChanged(previous, result.fields)) {
+    if (!pivotFieldChooserFieldsChanged(previous, result.fields)) {
       this.#setStatus('Urutan field tidak berubah.');
       return;
     }
@@ -252,21 +238,22 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
   #moveArea(fieldId: string, direction: number): void {
     const field = this.#fields.find((candidate) => candidate.id === fieldId);
     if (!field) return;
-    const currentIndex = AREA_ORDER.indexOf(field.area);
+    const currentIndex = PIVOT_FIELD_CHOOSER_AREA_ORDER.indexOf(field.area);
     if (currentIndex < 0) {
       this.#setStatus('Area field tidak dikenal.');
       return;
     }
     const target =
-      AREA_ORDER[
-        (currentIndex + direction + AREA_ORDER.length) % AREA_ORDER.length
+      PIVOT_FIELD_CHOOSER_AREA_ORDER[
+        (currentIndex + direction + PIVOT_FIELD_CHOOSER_AREA_ORDER.length) %
+          PIVOT_FIELD_CHOOSER_AREA_ORDER.length
       ];
     if (!target) return;
     const result = movePivotField(this.#fields, fieldId, target);
     this.#apply(
       result,
       fieldId,
-      `Field dipindah ke area ${AREA_LABELS[target]}.`,
+      `Field dipindah ke area ${PIVOT_FIELD_CHOOSER_AREA_LABELS[target]}.`,
     );
   }
 
@@ -274,6 +261,179 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
     const result = reorderPivotField(this.#fields, fieldId, offset);
     this.#apply(result, fieldId, 'Urutan field diubah.');
   }
+
+  #finishDrag(suppressClick: boolean): void {
+    const drag = this.#drag;
+    if (drag) {
+      drag.button.classList.remove(PIVOT_CHOOSER_FIELD_DRAGGING_CLASS);
+      delete drag.button.dataset['dragging'];
+    }
+    setPivotDropIndicator(this.element, this.#body, undefined);
+    this.#doc.removeEventListener('pointermove', this.#onPointerMove);
+    this.#doc.removeEventListener('pointerup', this.#onPointerUp);
+    this.#doc.removeEventListener('pointercancel', this.#onPointerCancel);
+    this.#drag = null;
+    this.#suppressClick = suppressClick;
+  }
+
+  #cancelDrag(): void {
+    this.#finishDrag(false);
+  }
+
+  #performDrop(fieldId: string, target: PivotDropTarget): void {
+    const field = this.#fields.find((candidate) => candidate.id === fieldId);
+    if (!field) return;
+    if (target.area === field.area) {
+      if (target.targetIndex === undefined) return;
+      const currentAreaFields = this.#fields.filter(
+        (candidate) => candidate.area === field.area,
+      );
+      const currentIndex = currentAreaFields.findIndex(
+        (candidate) => candidate.id === fieldId,
+      );
+      const result = reorderPivotField(
+        this.#fields,
+        fieldId,
+        target.targetIndex - currentIndex,
+      );
+      this.#apply(
+        result,
+        fieldId,
+        `Field ${field.caption} dipindah ke posisi ${target.targetIndex + 1} di area ${PIVOT_FIELD_CHOOSER_AREA_LABELS[field.area]}.`,
+      );
+      return;
+    }
+    const result = movePivotField(this.#fields, fieldId, target.area);
+    const position = result.ok
+      ? result.fields
+          .filter((candidate) => candidate.area === target.area)
+          .findIndex((candidate) => candidate.id === fieldId) + 1
+      : 0;
+    this.#apply(
+      result,
+      fieldId,
+      `Field ${field.caption} dipindah ke area ${PIVOT_FIELD_CHOOSER_AREA_LABELS[target.area]}, posisi ${position}.`,
+    );
+  }
+
+  readonly #onPointerDown = (event: PointerEvent): void => {
+    if (this.#destroyed || this.element.hidden) return;
+    this.#suppressClick = false;
+    if (event.button !== 0) return;
+    const target = event.target as Element | null;
+    const button =
+      target?.closest<HTMLButtonElement>(PIVOT_FIELD_CHOOSER_FIELD_SELECTOR) ??
+      null;
+    if (!button || !this.element.contains(button)) return;
+    const fieldId = button.dataset['fieldId'];
+    if (fieldId === undefined) return;
+    this.#cancelDrag();
+    this.#drag = {
+      fieldId,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      button,
+      active: false,
+      target: undefined,
+    };
+    this.#doc.addEventListener('pointermove', this.#onPointerMove);
+    this.#doc.addEventListener('pointerup', this.#onPointerUp);
+    this.#doc.addEventListener('pointercancel', this.#onPointerCancel);
+  };
+
+  readonly #onPointerMove = (event: PointerEvent): void => {
+    const drag = this.#drag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (dx * dx + dy * dy < PIVOT_CHOOSER_DRAG_THRESHOLD ** 2) return;
+      drag.active = true;
+      drag.button.classList.add(PIVOT_CHOOSER_FIELD_DRAGGING_CLASS);
+      drag.button.dataset['dragging'] = 'true';
+    }
+    if (event.cancelable) event.preventDefault();
+    const target = resolvePivotDropTarget(
+      this.#fields,
+      this.element,
+      event,
+      drag.fieldId,
+    );
+    if (samePivotDropTarget(drag.target, target)) return;
+    drag.target = target;
+    setPivotDropIndicator(this.element, this.#body, target);
+  };
+
+  readonly #onPointerUp = (event: PointerEvent): void => {
+    const drag = this.#drag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const wasActive = drag.active;
+    const target = wasActive
+      ? resolvePivotDropTarget(this.#fields, this.element, event, drag.fieldId)
+      : undefined;
+    const { fieldId } = drag;
+    this.#finishDrag(wasActive);
+    if (!wasActive) return;
+    if (!target) {
+      this.#setStatus('Drag dibatalkan: area tujuan tidak ditemukan.');
+      return;
+    }
+    this.#performDrop(fieldId, target);
+  };
+
+  readonly #onPointerCancel = (event: PointerEvent): void => {
+    const drag = this.#drag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const wasActive = drag.active;
+    this.#finishDrag(wasActive);
+    if (wasActive) this.#setStatus('Drag dibatalkan.');
+  };
+
+  readonly #onClick = (event: MouseEvent): void => {
+    if (!this.#suppressClick) return;
+    this.#suppressClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  readonly #onDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (this.#destroyed || this.element.hidden) return;
+    if (event.key !== 'Tab') return;
+    const focusables = this.#focusableElements();
+    if (focusables.length === 0) {
+      event.preventDefault();
+      this.element.focus();
+      return;
+    }
+    const active = this.#doc.activeElement as HTMLElement | null;
+    const current = active
+      ? focusables.indexOf(active as HTMLButtonElement)
+      : -1;
+    const next = event.shiftKey
+      ? current <= 0
+        ? focusables.length - 1
+        : current - 1
+      : current === -1 || current === focusables.length - 1
+        ? 0
+        : current + 1;
+    event.preventDefault();
+    focusables[next]?.focus();
+  };
+
+  readonly #onDocumentFocusIn = (event: FocusEvent): void => {
+    if (this.#destroyed || this.element.hidden) return;
+    const target = event.target as Node | null;
+    if (target && this.element.contains(target)) return;
+    this.#focusInitial();
+  };
+
+  readonly #onDocumentPointerDown = (event: PointerEvent): void => {
+    if (this.#destroyed || this.element.hidden) return;
+    const target = event.target as Node | null;
+    if (target && this.element.contains(target)) return;
+    this.#close();
+  };
 
   readonly #onKeyDown = (event: KeyboardEvent): void => {
     if (this.#destroyed) return;
@@ -283,14 +443,14 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
       this.#close();
       return;
     }
-    const fieldId = resolveFieldId(event);
+    const fieldId = resolvePivotFieldChooserFieldId(event);
     if (fieldId === undefined) return;
-    if (isAreaKey(event)) {
+    if (isPivotFieldChooserAreaKey(event)) {
       event.preventDefault();
       this.#moveArea(fieldId, event.key === 'ArrowRight' ? 1 : -1);
       return;
     }
-    if (isReorderKey(event)) {
+    if (isPivotFieldChooserReorderKey(event)) {
       event.preventDefault();
       this.#reorder(fieldId, event.key === 'ArrowDown' ? 1 : -1);
     }
@@ -298,26 +458,41 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
 
   #close(): void {
     if (this.element.hidden) return;
+    this.#cancelDrag();
     this.element.hidden = true;
     this.#setStatus('');
+    this.#unbindGlobal();
+    this.#restoreFocus();
     this.#options.onClose?.();
   }
 
   update(fields: readonly PivotField<T>[]): void {
     if (this.#destroyed) return;
+    const wasHidden = this.element.hidden;
     const activeId = this.#activeFieldId();
+    this.#cancelDrag();
+    if (wasHidden) this.#returnFocus = this.#captureReturnFocus();
     this.#fields = fields;
     this.element.hidden = false;
     this.#setStatus('');
-    this.#render(activeId);
+    if (wasHidden) this.#bindGlobal();
+    this.#render(wasHidden ? undefined : activeId);
+    if (wasHidden) this.#scheduleInitialFocus();
   }
 
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    const focusWasInside = this.element.contains(this.#doc.activeElement);
+    this.#cancelDrag();
+    this.#unbindGlobal();
     this.element.removeEventListener('keydown', this.#onKeyDown);
+    this.element.removeEventListener('pointerdown', this.#onPointerDown);
+    this.element.removeEventListener('click', this.#onClick, true);
     this.element.replaceChildren();
     this.element.remove();
+    if (focusWasInside) this.#restoreFocus();
+    else this.#returnFocus = null;
   }
 }
 
