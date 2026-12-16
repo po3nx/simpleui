@@ -2,6 +2,7 @@ import { createElement } from '@simpleuijs/core';
 
 import type {
   PivotExpandEvent,
+  PivotField,
   PivotStateStoringOptions,
 } from '../api/types.js';
 import type { PivotCube } from '../data/cube.js';
@@ -42,6 +43,16 @@ import {
   type PivotGridNavigationGeometry,
   type PivotScrollTarget,
 } from './pivot-grid-keyboard.js';
+import {
+  buildCubeFromData,
+  changesLayoutData,
+  mergeOptions,
+  resolveCube,
+} from './pivot-grid-options.js';
+import {
+  createPivotGridChooser,
+  type PivotGridChooser,
+} from './pivot-grid-chooser.js';
 import {
   applyScrollportMode,
   createScrollSync,
@@ -198,9 +209,38 @@ import {
 export interface PivotGridViewOptions<T = unknown> {
   /** Elemen scroll sekaligus tempat root grid dipasang. */
   readonly container: HTMLElement;
-  /** Cube yang dibaca lewat `getCell`; tidak dimutasi. */
-  readonly cube: PivotCube<T>;
-  /** Layout siap pakai; default dihitung dari `cube` + `layoutOptions`. */
+  /**
+   * Cube yang dibaca lewat `getCell`; tidak dimutasi. Opsional bila `data` +
+   * `fields` diberikan (mode data): cube dibangun ulang otomatis dari keduanya.
+   */
+  readonly cube?: PivotCube<T> | undefined;
+  /**
+   * Baris sumber data (PV-013 bagian 3). Bila `data` + `fields` ada, renderer
+   * membangun cube lewat `buildPivotCube` dan layout lewat `buildPivotLayout`
+   * setiap kali field/data berubah (kecuali `layout` eksplisit diberikan).
+   * Mode lama cukup memberikan `cube`; `cube` diabaikan saat mode data aktif.
+   */
+  readonly data?: readonly T[] | undefined;
+  /**
+   * Daftar field (PV-013 bagian 3). Dibutuhkan tombol field chooser dan
+   * rebuild cube mode data. Bila `fieldChooser.enabled` true tetapi `fields`
+   * tidak ada/ kosong atau `data` tidak ada, tombol chooser tidak dirender dan
+   * tidak ada error (fitur chooser dianggap tidak tersedia).
+   */
+  readonly fields?: readonly PivotField<T>[] | undefined;
+  /**
+   * Konfigurasi field chooser (bentuk sama dengan `PivotGridOptions` bagian
+   * publik). Hanya `enabled: true` yang mengaktifkan tombol pembuka; bagian
+   * lain milik persistensi fields (PV-016) belum ditangani renderer.
+   */
+  readonly fieldChooser?: { readonly enabled: boolean } | undefined;
+  /**
+   * Handler internal setelah field diubah lewat chooser dan grid berhasil
+   * dibangun ulang. Menerima daftar field baru yang dipakai renderer.
+   */
+  readonly onFieldsChange?:
+    ((fields: readonly PivotField<T>[]) => void) | undefined;
+  /** Layout siap pakai; default dihitung dari cube + `layoutOptions`. */
   readonly layout?: PivotLayout | undefined;
   /** Opsi layout saat `layout` tidak diberikan. */
   readonly layoutOptions?: PivotLayoutOptions | undefined;
@@ -291,86 +331,15 @@ export type PivotGridViewUpdateOptions<T = unknown> = Partial<
   Omit<PivotGridViewOptions<T>, 'container'>
 >;
 
+/** Opsi efekif render: cube sudah pasti ada (dari opsi atau hasil build). */
+export type ResolvedPivotGridViewOptions<T = unknown> =
+  PivotGridViewOptions<T> & { readonly cube: PivotCube<T> };
+
 export interface PivotGridView<T = unknown> {
   /** Root `role="grid"`; elemen yang sama dipakai ulang oleh `update()`. */
   readonly element: HTMLElement;
   update(options?: PivotGridViewUpdateOptions<T>): void;
   destroy(): void;
-}
-
-function mergeField<T>(
-  next: T | undefined,
-  current: T | undefined,
-): T | undefined {
-  return next === undefined ? current : next;
-}
-
-function mergeLayout<T>(
-  current: PivotGridViewOptions<T>,
-  next: PivotGridViewUpdateOptions<T>,
-): PivotLayout | undefined {
-  if (next.layout !== undefined) return next.layout;
-  // Cube baru tanpa layout baru membuang layout lama.
-  if (next.cube !== undefined) return undefined;
-  return current.layout;
-}
-
-/**
- * Gabungkan opsi `update()`. Mengganti `cube` tanpa `layout` baru membuang
- * layout lama supaya tidak ada layout basi yang dipasangkan dengan cube baru.
- * Metrik lebar juga diganti sebagai satu kelompok agar `columnWidth` dan
- * `columnWidths` lama tidak bercampur dengan yang baru.
- */
-function mergeOptions<T>(
-  current: PivotGridViewOptions<T>,
-  next: PivotGridViewUpdateOptions<T> | undefined,
-): PivotGridViewOptions<T> {
-  if (next === undefined) return current;
-  const widthSource =
-    next.columnWidth !== undefined || next.columnWidths !== undefined;
-  return {
-    container: current.container,
-    cube: next.cube ?? current.cube,
-    layout: mergeLayout(current, next),
-    layoutOptions: mergeField(next.layoutOptions, current.layoutOptions),
-    expandAll: mergeField(next.expandAll, current.expandAll),
-    stateStoring: mergeField(next.stateStoring, current.stateStoring),
-    onFieldValueExpanded: mergeField(
-      next.onFieldValueExpanded,
-      current.onFieldValueExpanded,
-    ),
-    onFieldValueCollapsed: mergeField(
-      next.onFieldValueCollapsed,
-      current.onFieldValueCollapsed,
-    ),
-    measure: mergeField(next.measure, current.measure),
-    label: mergeField(next.label, current.label),
-    grandTotalLabel: mergeField(next.grandTotalLabel, current.grandTotalLabel),
-    rowHeaderWidth: mergeField(next.rowHeaderWidth, current.rowHeaderWidth),
-    columnHeaderHeight: mergeField(
-      next.columnHeaderHeight,
-      current.columnHeaderHeight,
-    ),
-    rowHeight: mergeField(next.rowHeight, current.rowHeight),
-    // Satu kelompok metrik: sumber baru menggantikan keduanya, termasuk saat
-    // salah satu bernilai `undefined`.
-    columnWidth: widthSource ? next.columnWidth : current.columnWidth,
-    columnWidths: widthSource ? next.columnWidths : current.columnWidths,
-    viewportHeight: mergeField(next.viewportHeight, current.viewportHeight),
-    viewportWidth: mergeField(next.viewportWidth, current.viewportWidth),
-    height: mergeField(next.height, current.height),
-    width: mergeField(next.width, current.width),
-    managedScroll: mergeField(next.managedScroll, current.managedScroll),
-    overscanRows: mergeField(next.overscanRows, current.overscanRows),
-    overscanColumns: mergeField(next.overscanColumns, current.overscanColumns),
-    scrollTop: mergeField(next.scrollTop, current.scrollTop),
-    scrollLeft: mergeField(next.scrollLeft, current.scrollLeft),
-    headerRowHeight: mergeField(next.headerRowHeight, current.headerRowHeight),
-    headerColumnWidth: mergeField(
-      next.headerColumnWidth,
-      current.headerColumnWidth,
-    ),
-  };
 }
 
 class PivotGridViewImpl<T> implements PivotGridView<T> {
@@ -382,6 +351,10 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   #scrollTarget: HTMLElement | null = null;
   #mode: PivotScrollMode;
   #options: PivotGridViewOptions<T>;
+  /** Cube efektif render terakhir; dibangun ulang saat data/fields berubah. */
+  #cube: PivotCube<T>;
+  /** Toolbar + tombol pembuka + dialog chooser (PV-013 bagian 3). */
+  readonly #chooser: PivotGridChooser;
   #destroyed = false;
   #rowWindowed = false;
   #columnWindowed = false;
@@ -404,6 +377,13 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
 
   constructor(options: PivotGridViewOptions<T>) {
     this.#options = options;
+    const cube = resolveCube(options);
+    if (cube === undefined) {
+      throw new Error(
+        'PivotGridView membutuhkan opsi `cube` atau `data` + `fields`.',
+      );
+    }
+    this.#cube = cube;
     // Persistensi dibuat dan dipulihkan SEBELUM render pertama supaya grid
     // langsung tampil dengan state tersimpan. `expandAll` hanya fallback, dan
     // daftar eksplisit di `layoutOptions` tetap menang (lihat createExpansionState).
@@ -420,6 +400,21 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // terukur pada render pertama; container tanpa ukuran tetap jatuh ke
     // degradasi render-penuh.
     options.container.append(this.element);
+    // Toolbar chooser adalah saudara root di luar `role="grid"`; tombol baru
+    // dibuat oleh `sync()` bila opsi mengizinkannya.
+    this.#chooser = createPivotGridChooser<T>({
+      container: options.container,
+      anchor: this.element,
+      instanceId: this.#instanceId,
+      getFields: () => this.#options.fields,
+      canShow: () =>
+        this.#options.fieldChooser?.enabled === true &&
+        this.#options.data !== undefined,
+      onChange: (fields) => {
+        this.#applyFields(fields);
+      },
+    });
+    this.#chooser.sync();
     // Bantuan + live region adalah saudara root (anak grid hanya row/rowgroup)
     // dan hidup selama grid; `destroy()` membuangnya lagi.
     this.#a11y = createPivotGridA11y(options.container, this.#instanceId);
@@ -441,6 +436,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   update(options?: PivotGridViewUpdateOptions<T>): void {
     if (this.#destroyed) return;
     this.#options = mergeOptions(this.#options, options);
+    this.#syncCubeForUpdate(options);
     // Opsi `stateStoring` baru mengganti backend. State tertunda ditulis ke
     // backend lama lebih dulu (tidak ada penulisan yang hilang), lalu pegangan
     // baru dipakai; state di memori tidak di-restore ulang agar update ini
@@ -455,12 +451,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // tidak relevan lagi; mulai dari state awal opsi yang baru. Restore dari
     // storage tidak diulang di sini karena state memori adalah yang terbaru.
     let resetExpansion = false;
-    if (
-      options !== undefined &&
-      (options.cube !== undefined ||
-        options.layoutOptions !== undefined ||
-        options.expandAll !== undefined)
-    ) {
+    if (options !== undefined && changesLayoutData(options)) {
       this.#expansion = createExpansionState(
         this.#options.layoutOptions,
         this.#options.expandAll,
@@ -479,6 +470,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
       this.#disposeScroll();
     }
     this.#render();
+    this.#chooser.sync();
     // Reset state juga mengganti nilai yang tersimpan: tulis state baru setelah
     // render (indeks grup baru sudah tersedia) agar penulisan tertunda dari
     // data lama tidak tertinggal di storage.
@@ -492,6 +484,8 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // persistensi dilepas, supaya toggle terakhir tidak hilang.
     this.#persistence?.dispose();
     this.#persistence = null;
+    // Tutup dialog (bila terbuka) lalu lepas tombol/toolbar sebelum root.
+    this.#chooser.destroy();
     this.#keyboard.dispose();
     this.#a11y.dispose();
     this.element.removeEventListener('click', this.#onClick);
@@ -567,7 +561,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     };
     const result: PivotGridRenderResult = renderGrid(
       this.element,
-      this.#options,
+      { ...this.#options, cube: this.#cube },
       context,
     );
     this.#rowWindowed = result.rowWindowed;
@@ -731,6 +725,39 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     )
       return;
     this.#commit(active, target);
+  }
+
+  /**
+   * Perbarui cube efektif untuk `update()`: mode data membangun cube baru saat
+   * `data`/`fields` berubah, mode lama mengganti cube hanya lewat opsi `cube`.
+   */
+  #syncCubeForUpdate(options: PivotGridViewUpdateOptions<T> | undefined): void {
+    if (options === undefined) return;
+    const { data, fields } = this.#options;
+    if (data !== undefined && fields !== undefined && fields.length > 0) {
+      if (options.data !== undefined || options.fields !== undefined) {
+        this.#cube = buildCubeFromData(data, fields);
+      }
+      return;
+    }
+    if (options.cube !== undefined) this.#cube = options.cube;
+  }
+
+  /**
+   * Terapkan field baru dari chooser (PV-013 bagian 3): perbarui state fields,
+   * bangun ulang cube + layout dari `data`, lalu render ulang. State ekspansi,
+   * scroll, dan sel aktif dipertahankan sebanyak mungkin; layout eksplisit
+   * lama dibuang karena tidak lagi cocok dengan cube baru. `onFieldsChange`
+   * dipanggil setelah grid berhasil dirender.
+   */
+  #applyFields(fields: readonly PivotField<T>[]): void {
+    if (this.#destroyed) return;
+    const data = this.#options.data;
+    if (data === undefined) return;
+    this.#cube = buildCubeFromData(data, fields);
+    this.#options = { ...this.#options, fields, layout: undefined };
+    this.#render();
+    this.#options.onFieldsChange?.(fields);
   }
 
   /** Delegasi klik header expandable; header lain tidak memasang atribut. */

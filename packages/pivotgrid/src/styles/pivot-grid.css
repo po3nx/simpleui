@@ -339,3 +339,37 @@
   outline: var(--sui-focus-ring-width) solid var(--sui-focus-ring-color);
   outline-offset: var(--sui-focus-ring-offset);
 }
+
+/*
+ * Toolbar + tombol pembuka field chooser (PV-013 bagian 3). Toolbar adalah
+ * saudara root grid di luar `role="grid"`; tombol memakai token tema dan
+ * cincin fokus yang sama dengan kontrol lain.
+ */
+.sui-pivot__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--sui-space-2);
+}
+
+.sui-pivot__chooser-trigger {
+  box-sizing: border-box;
+  min-block-size: var(--sui-density-control-height);
+  padding: var(--sui-density-cell-padding);
+  border: var(--sui-border-width) solid var(--sui-color-border-subtle);
+  border-radius: var(--sui-radius-sm);
+  background: var(--sui-color-bg-surface);
+  color: var(--sui-color-text-primary);
+  font-family: var(--sui-font-family-base);
+  font-size: var(--sui-font-size-sm);
+  line-height: var(--sui-line-height-normal);
+  cursor: pointer;
+}
+
+.sui-pivot__chooser-trigger:hover {
+  background: var(--sui-color-bg-hover);
+}
+
+.sui-pivot__chooser-trigger:focus-visible {
+  outline: var(--sui-focus-ring-width) solid var(--sui-focus-ring-color);
+  outline-offset: var(--sui-focus-ring-offset);
+}
