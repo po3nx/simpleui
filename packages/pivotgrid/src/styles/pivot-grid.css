@@ -210,10 +210,11 @@
 }
 
 /*
- * Field chooser (PV-013 bagian 1): panel dialog internal dengan daftar field
- * per area. Semua warna/ukuran dari token tema; tombol field memakai cincin
- * fokus `--sui-focus-ring-*` dan tetap terlihat tanpa mengandalkan warna saja.
- * Dialog ini belum punya focus trap (menyusul di 13b).
+ * Field chooser (PV-013 bagian 1 & 2): panel dialog modal internal dengan
+ * daftar field per area. Semua warna/ukuran dari token tema; tombol field
+ * memakai cincin fokus `--sui-focus-ring-*` dan tetap terlihat tanpa
+ * mengandalkan warna saja. Drag memakai pointer events; indikator drop-target
+ * berupa garis/outline tambahan, bukan satu-satunya penanda.
  */
 .sui-pivot__chooser {
   box-sizing: border-box;
@@ -260,6 +261,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--sui-space-1);
+  border-radius: var(--sui-radius-sm);
+}
+
+.sui-pivot__chooser-area--drop-target {
+  outline: var(--sui-focus-ring-width) dashed var(--sui-focus-ring-color);
+  outline-offset: var(--sui-focus-ring-offset);
+  background: var(--sui-color-bg-hover);
 }
 
 .sui-pivot__chooser-area-title {
@@ -279,7 +287,26 @@
 }
 
 .sui-pivot__chooser-item {
+  position: relative;
   margin: 0;
+}
+
+.sui-pivot__chooser-item--drop-before::before,
+.sui-pivot__chooser-item--drop-after::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  block-size: 2px;
+  border-radius: var(--sui-radius-sm);
+  background: var(--sui-focus-ring-color);
+}
+
+.sui-pivot__chooser-item--drop-before::before {
+  inset-block-start: calc(var(--sui-space-1) / -2);
+}
+
+.sui-pivot__chooser-item--drop-after::after {
+  inset-block-end: calc(var(--sui-space-1) / -2);
 }
 
 .sui-pivot__chooser-field {
@@ -294,11 +321,18 @@
   color: inherit;
   font: inherit;
   text-align: start;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
 .sui-pivot__chooser-field:hover {
   background: var(--sui-color-bg-hover);
+}
+
+.sui-pivot__chooser-field--dragging {
+  opacity: 0.6;
+  cursor: grabbing;
 }
 
 .sui-pivot__chooser-field:focus-visible {
