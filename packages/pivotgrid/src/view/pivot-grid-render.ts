@@ -51,7 +51,7 @@ import {
   totalHeaderClassName,
   totalRowClassName,
 } from './pivot-grid-totals.js';
-import type { PivotGridViewOptions } from './pivot-grid-view.js';
+import type { ResolvedPivotGridViewOptions } from './pivot-grid-view.js';
 
 const DEFAULT_GRAND_TOTAL_LABEL = 'Grand total';
 
@@ -432,7 +432,7 @@ function buildBodyBand<T>(
 
 interface BandContext<T> {
   readonly layout: PivotLayout;
-  readonly options: PivotGridViewOptions<T>;
+  readonly options: ResolvedPivotGridViewOptions<T>;
   readonly measureId: string | undefined;
   readonly rowLevels: number;
   readonly columnLevels: number;
@@ -536,7 +536,7 @@ function resolveActiveCell(
  */
 function applyRootGeometry<T>(
   element: HTMLElement,
-  options: PivotGridViewOptions<T>,
+  options: ResolvedPivotGridViewOptions<T>,
   context: PivotRenderContext,
   geometry: GridGeometry,
 ): RootModel {
@@ -580,7 +580,7 @@ function applyRootGeometry<T>(
 /** Render penuh root grid: window, band, ukuran, dan permukaan scroll. */
 export function renderGrid<T>(
   element: HTMLElement,
-  options: PivotGridViewOptions<T>,
+  options: ResolvedPivotGridViewOptions<T>,
   context: PivotRenderContext,
 ): PivotGridRenderResult {
   const geometry = resolveGridGeometry(options, context);

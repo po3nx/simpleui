@@ -4,7 +4,7 @@ import type { PivotLayout } from '../model/layout.js';
 import type { PivotWindow } from '../model/viewport.js';
 
 import { pivotCellDomId, type PivotActiveCell } from './pivot-grid-keyboard.js';
-import type { PivotGridViewOptions } from './pivot-grid-view.js';
+import type { ResolvedPivotGridViewOptions } from './pivot-grid-view.js';
 
 /**
  * Atribut root, ukuran CSS variable, dan lebar kolom renderer PivotGrid
@@ -59,7 +59,7 @@ export function applySizeProperty(
 }
 
 interface GridSizeContext<T> {
-  readonly options: PivotGridViewOptions<T>;
+  readonly options: ResolvedPivotGridViewOptions<T>;
   readonly window: PivotWindow;
   readonly hasColumnMetrics: boolean;
   /** Jumlah level header baris; dipakai lebar band header baris default. */
@@ -153,7 +153,7 @@ export function activeCellId(state: GridAriaState): string | undefined {
  */
 export function applyGridAttributes<T>(
   element: HTMLElement,
-  options: PivotGridViewOptions<T>,
+  options: ResolvedPivotGridViewOptions<T>,
   state: GridAriaState,
 ): void {
   setAttributes(element, {

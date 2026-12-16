@@ -11,7 +11,7 @@ import {
   type PivotGroupIndex,
 } from './pivot-grid-expand.js';
 import type { PivotGridNavigationGeometry } from './pivot-grid-keyboard.js';
-import type { PivotGridViewOptions } from './pivot-grid-view.js';
+import type { ResolvedPivotGridViewOptions } from './pivot-grid-view.js';
 import {
   DEFAULT_ROW_HEIGHT,
   resolvePivotWindow,
@@ -64,7 +64,7 @@ export interface GridGeometry {
 
 /** Resolusi layout, geometri header, dan window body untuk satu render. */
 export function resolveGridGeometry<T>(
-  options: PivotGridViewOptions<T>,
+  options: ResolvedPivotGridViewOptions<T>,
   context: PivotGeometryContext,
 ): GridGeometry {
   // State ekspansi runtime (PV-011) menimpa `expandedRows`/`expandedColumns`
@@ -127,7 +127,7 @@ export function resolveGridGeometry<T>(
 
 /** Masukan pembangunan geometri navigasi dari satu render. */
 export interface PivotNavigationGeometryContext<T> {
-  readonly options: PivotGridViewOptions<T>;
+  readonly options: ResolvedPivotGridViewOptions<T>;
   readonly geometry: GridGeometry;
   readonly scrollElement: HTMLElement;
 }
