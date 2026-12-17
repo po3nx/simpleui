@@ -11,7 +11,7 @@ Versi: **1.3.0**
 
 | Paket | Versi | Simbol |
 | --- | ---: | ---: |
-| `@simpleuijs/angular` | 1.3.0 | 5 |
+| `@simpleuijs/angular` | 1.3.0 | 7 |
 | `@simpleuijs/charts` | 1.3.0 | 1 |
 | `@simpleuijs/core` | 1.3.0 | 151 |
 | `@simpleuijs/datagrid` | 1.3.0 | 273 |
@@ -24,11 +24,12 @@ Versi: **1.3.0**
 
 ## @simpleuijs/angular
 
-5 simbol publik.
+7 simbol publik.
 
 ### class
 
 - `DataGridComponent`
+- `PivotGridComponent`
 
 ### function
 
@@ -38,6 +39,7 @@ Versi: **1.3.0**
 ### interface
 
 - `AdapterBridge`
+- `AngularPivotGridProps`
 - `BridgeOptions`
 
 ## @simpleuijs/charts

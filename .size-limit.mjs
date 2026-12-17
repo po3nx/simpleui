@@ -92,6 +92,7 @@ export default [
       '@angular/platform-browser',
       '@angular/compiler',
       '@simpleuijs/datagrid',
+      '@simpleuijs/pivotgrid',
       'rxjs',
       'tslib',
     ],
