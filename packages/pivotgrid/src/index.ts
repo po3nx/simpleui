@@ -4,9 +4,12 @@
  * PV-002: tipe fields, data source, remote store, options, events, dan API.
  * PV-004: field model + sort/filter member. PV-005: cube builder sparse.
  * PV-008/PV-009: layout engine dan jendela virtualisasi (dasar renderer).
- * PV-010: renderer masih internal; modul view belum diekspor.
+ * Langkah 3: factory publik `createPivotGrid` diekspor; renderer internal dan
+ * modul view tetap tidak diekspor.
  */
 export const PIVOTGRID_VERSION = '1.2.1';
+
+export { createPivotGrid } from './create-pivot-grid.js';
 
 export type {
   PivotCellClickEvent,
