@@ -46,3 +46,4 @@ export function createVueBridge(): AdapterBridge {
 }
 
 export { DataGrid, type VueDataGridProps } from './grid.js';
+export { PivotGrid, type VuePivotGridProps } from './pivot-grid.js';

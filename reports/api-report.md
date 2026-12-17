@@ -20,7 +20,7 @@ Versi: **1.3.0**
 | `@simpleuijs/react` | 1.3.0 | 7 |
 | `@simpleuijs/testing` | 1.3.0 | 14 |
 | `@simpleuijs/vanilla` | 1.3.0 | 9 |
-| `@simpleuijs/vue` | 1.3.0 | 5 |
+| `@simpleuijs/vue` | 1.3.0 | 7 |
 
 ## @simpleuijs/angular
 
@@ -682,11 +682,12 @@ Versi: **1.3.0**
 
 ## @simpleuijs/vue
 
-5 simbol publik.
+7 simbol publik.
 
 ### const
 
 - `DataGrid`
+- `PivotGrid`
 
 ### function
 
@@ -697,3 +698,4 @@ Versi: **1.3.0**
 - `AdapterBridge`
 - `BridgeOptions`
 - `VueDataGridProps`
+- `VuePivotGridProps`

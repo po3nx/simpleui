@@ -42,3 +42,41 @@ const sortBy = ref([]);
 - `v-model:sort-by`, `v-model:page-index`, `v-model:selected-keys`.
 - Slot `cell` dan `header` dirender lewat template bridge.
 - Unmount membersihkan grid; update `rows` tanpa re-mount.
+
+## PivotGrid (PV-022)
+
+```vue
+<script setup lang="ts">
+import { PivotGrid } from '@simpleuijs/vue';
+import '@simpleuijs/pivotgrid/styles.css';
+
+const fields = [
+  { id: 'region', dataField: 'region', caption: 'Region', area: 'row' },
+  { id: 'amount', dataField: 'amount', caption: 'Nilai', area: 'data' },
+];
+</script>
+
+<template>
+  <PivotGrid
+    :data-source="rows"
+    :fields="fields"
+    show-grand-totals="both"
+    :field-chooser="{ enabled: true }"
+    class="pivot-uji"
+    :on-cell-click="(event) => event.cancel()"
+  />
+</template>
+```
+
+- Meneruskan seluruh opsi publik `PivotGridOptions` (tanpa `container`; host
+  disediakan adapter) ditambah `class`/`style` sebagai atribut fallthrough ke
+  host `div`.
+- Perubahan props diterapkan lewat `PivotGridApi.option()` di grid yang sama
+  (tanpa re-mount); `dataSource`/`fields` membangun ulang cube/layout.
+- Callback event selalu memakai props reaktif terkini; `cancel()` pada event
+  berlaku sinkron. Handler diteruskan sebagai props `onCellClick`, dst. (bukan
+  `emit`), sehingga event yang dapat dibatalkan tidak kehilangan `cancel()`.
+- Unmount memanggil `dispose()` idempoten dan tidak menggandakan listener/timer;
+  render SSR hanya menghasilkan placeholder kosong tanpa memanggil factory.
+- Adapter tidak mengekspor CSS; impor `@simpleuijs/pivotgrid/styles.css` dan
+  token tema dari konsumen.
