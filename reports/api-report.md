@@ -17,7 +17,7 @@ Versi: **1.3.0**
 | `@simpleuijs/datagrid` | 1.3.0 | 273 |
 | `@simpleuijs/icons` | 1.3.0 | 2 |
 | `@simpleuijs/pivotgrid` | 1.3.0 | 70 |
-| `@simpleuijs/react` | 1.3.0 | 5 |
+| `@simpleuijs/react` | 1.3.0 | 7 |
 | `@simpleuijs/testing` | 1.3.0 | 14 |
 | `@simpleuijs/vanilla` | 1.3.0 | 9 |
 | `@simpleuijs/vue` | 1.3.0 | 5 |
@@ -616,18 +616,20 @@ Versi: **1.3.0**
 
 ## @simpleuijs/react
 
-5 simbol publik.
+7 simbol publik.
 
 ### function
 
 - `createReactBridge`
 - `DataGrid`
+- `PivotGrid`
 
 ### interface
 
 - `AdapterBridge`
 - `BridgeOptions`
 - `DataGridProps`
+- `PivotGridProps`
 
 ## @simpleuijs/testing
 

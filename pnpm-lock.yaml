@@ -467,6 +467,9 @@ importers:
       '@simpleuijs/datagrid':
         specifier: workspace:*
         version: link:../datagrid
+      '@simpleuijs/pivotgrid':
+        specifier: workspace:*
+        version: link:../pivotgrid
     devDependencies:
       '@simpleuijs/testing':
         specifier: workspace:*

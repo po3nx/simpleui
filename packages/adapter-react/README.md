@@ -38,3 +38,29 @@ import '@simpleuijs/datagrid/styles.css';
 - Controlled: `sortBy`, `pageIndex`/`pageSize`, `selectedKeys`; UI kembali ke
   props bila parent tidak memperbarui.
 - Update `rows`/`columns` tanpa re-mount.
+
+## PivotGrid (PV-022)
+
+```tsx
+import { PivotGrid } from '@simpleuijs/react';
+import '@simpleuijs/pivotgrid/styles.css';
+
+<PivotGrid
+  dataSource={rows}
+  fields={fields}
+  showGrandTotals="both"
+  fieldChooser={{ enabled: true }}
+  onCellClick={(event) => event.cancel()}
+/>;
+```
+
+- Meneruskan seluruh opsi publik `PivotGridOptions` (tanpa `container`; host
+  disediakan adapter) ditambah `className`/`style` untuk host.
+- Perubahan props diterapkan lewat `PivotGridApi.option()` di grid yang sama
+  (tanpa re-mount); `dataSource`/`fields` membangun ulang cube/layout.
+- Callback event selalu memakai props terkini; `cancel()` pada event berlaku
+  sinkron.
+- `StrictMode` aman: cleanup idempoten dan tidak menggandakan listener/timer;
+  render SSR hanya menghasilkan placeholder kosong tanpa memanggil factory.
+- Adapter tidak mengekspor CSS; impor `@simpleuijs/pivotgrid/styles.css` dan
+  token tema dari konsumen.

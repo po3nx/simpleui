@@ -59,6 +59,7 @@ export default defineConfig({
               'packages/pivotgrid/src/view/**/*.ts',
               'packages/pivotgrid/src/create-pivot-grid.ts',
               'packages/adapter-react/src/grid.ts',
+              'packages/adapter-react/src/pivot-grid.ts',
               'packages/adapter-vue/src/grid.ts',
               'packages/adapter-angular/src/grid.component.ts',
               'packages/adapter-vanilla/src/grid.ts',
