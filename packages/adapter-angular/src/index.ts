@@ -86,3 +86,7 @@ export function createAngularBridge(): AdapterBridge {
 }
 
 export { DataGridComponent, isBrowserEnvironment } from './grid.component.js';
+export {
+  PivotGridComponent,
+  type AngularPivotGridProps,
+} from './pivot-grid.component.js';
