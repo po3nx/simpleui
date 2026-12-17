@@ -1,5 +1,110 @@
 # @simpleuijs/pivotgrid
 
+## 1.2.1
+
+### Patch Changes
+
+- c443aef: Penanda visual + nama aksesibel subtotal/grand total pada renderer PivotGrid
+  (PV-012). Baris body, sel header, dan sel data yang bersinggungan dengan total
+  kini membawa kelas CSS yang diturunkan dari `kind` layout:
+  `sui-pivot__row--subtotal`/`--grand-total`,
+  `sui-pivot__header-cell--subtotal`/`--grand-total`, serta
+  `sui-pivot__cell--row-total`/`--column-total`/`--total`/`--grand-total`.
+  Stylesheet menandai batas total dengan bobot font lebih tebal dan border tebal
+  di atas/kiri memakai token tema, sehingga pembeda tidak bergantung pada warna
+  dan tetap terbedakan di tema kontras tinggi. Teks yang terlihat tidak berubah:
+  subtotal tetap menampilkan `memberKey` dan grand total tetap label opsi
+  `grandTotalLabel`. Subtotal mendapat `aria-label` berkonteks (mis.
+  `"A (subtotal)"`), sedangkan grand total memakai label yang sama dengan teks
+  terlihat; header total tidak pernah mendapat `aria-expanded`. Total tidak
+  dipin/sticky — hanya header yang sticky. Posisi `grandTotalsPosition`
+  `start`/`end` diverifikasi untuk poros baris dan kolom, termasuk saat window
+  bergeser sampai ujung; tidak ditemukan bug urutan, jadi ditambahkan tes
+  regresi. Renderer masih internal dan belum diekspor.
+- b75cd58: Bagian kedua PV-013: dialog field chooser PivotGrid kini mendukung drag pointer
+  antar-area dan reorder di dalam area dengan indikator drop-target serta validasi
+  yang sama seperti keyboard (`movePivotField`/`reorderPivotField`). Dialog
+  menjadi modal (`aria-modal="true"`) dengan focus trap Tab/Shift+Tab, fokus awal
+  ke field pertama, klik di luar untuk menutup, `Escape` yang mengembalikan fokus
+  ke pemicu, dan live region status yang mengumumkan hasil drop tanpa spam selama
+  drag. Listerner global dilepas saat dialog ditutup atau `destroy()`. Belum
+  termasuk integrasi renderer, tombol pembuka, rebuild cube, dan persistensi
+  field (menyusul di 13c/16).
+- 28cedc2: Bagian pertama PV-013: transformasi field dan dialog field chooser keyboard-only
+  untuk PivotGrid. Modul model internal baru menyediakan `movePivotField`,
+  `reorderPivotField`, `hidePivotField`, dan `showPivotField` sebagai fungsi murni
+  yang mengembalikan `{ ok: true, fields }` atau `{ ok: false, error }`; hasil
+  divalidasi ulang lewat aturan field model (minimal satu measure, maksimal 10
+  level, maksimal 20 measure, area dikenal) tanpa menduplikasi batas. Komponen
+  internal `createPivotFieldChooser` menampilkan field per area (row/column/data/
+  filter/hidden) sesuai urutan array dan mendukung aksi keyboard: `Alt+Panah
+Kiri/Kanan` memindah area, `Panah Atas/Bawah` menggeser urutan di dalam area,
+  dan `Escape` menyembunyikan dialog. `onChange(nextFields)` hanya dipanggil untuk
+  aksi sah; chooser tidak membangun ulang cube. Sembunyi memakai `area: 'hidden'`
+  tanpa mengubah semantik `visible`. Belum termasuk drag, integrasi renderer,
+  persistensi, dan focus trap (menyusul di 13b/16). Modul baru masih internal dan
+  belum diekspor dari entry point paket.
+- f7ec73e: Bagian ketiga PV-013: field chooser terintegrasi ke renderer PivotGrid. Renderer
+  menerima opsi internal baru `data`, `fields`, `fieldChooser`, dan
+  `onFieldsChange`; mode data membangun cube lewat `buildPivotCube` dan layout
+  lewat `buildPivotLayout`, lalu membangun ulang keduanya saat field berubah.
+  Tombol `Field chooser` dirender di toolbar saudara root grid (di luar
+  `role="grid"`) hanya bila `fieldChooser.enabled` true serta `fields` dan `data`
+  tersedia, dengan `aria-haspopup="dialog"`, `aria-expanded`, dan
+  `aria-controls`. Dialog chooser dibuka lewat klik/keyboard, perubahan field
+  memperbarui grid dan memanggil `onFieldsChange`, aksi invalid tidak mengubah
+  grid, dan fokus kembali ke tombol pembuka saat dialog ditutup. Mode lama
+  (`cube` saja) tidak berubah dan tidak menampilkan tombol.
+- e70f374: Bagian kedua (terakhir) PV-016: renderer PivotGrid kini mempersistenkan state
+  fields bersama ekspansi dalam satu payload. Saat konstruksi, bila
+  `stateStoring.enabled` true dan payload tersimpan membawa `fields`, overlay
+  `applyStoredFields` diterapkan ke definisi opsi `fields` SEBELUM cube/layout
+  dibangun, sehingga mode data langsung merender baris/kolom sesuai
+  area/urutan/`sortOrder`/`filterValues`/`visible` tersimpan; metadata definisi
+  tetap dari opsi. Presedensi: opsi `fields` adalah definisi + state awal, storage
+  menimpa state mutable untuk id yang dikenal, id tak dikenal dibuang tanpa error,
+  dan definisi baru muncul di akhir. Tidak ada opt-out per field — pemanggil
+  menonaktifkan lewat `stateStoring.enabled: false`. Semua penulisan (toggle
+  ekspansi, perubahan field chooser, serta `update({ fields })`/`update({ data })`
+  yang mereset layout) memakai debounce/flush yang sudah ada dan selalu
+  menyertakan fields aktif, bukan `[]`; payload lama tanpa `fields` tetap dibaca
+  dengan definisi opsi. Setelah layout terbentuk, path ekspansi yang bukan grup
+  valid dipangkas lewat `pruneExpandedPaths` sehingga state tersimpan bersih.
+  Mode cube tanpa `data` tetap meng-overlay model fields untuk payload, tetapi
+  cube pemanggil tidak dibangun ulang sampai pemanggil memberi cube baru.
+  `expandAll: false` + storage tetap mempertahankan presedensi restore yang ada.
+  Renderer masih internal dan belum diekspor; `PivotGridApi.getState()/state()`
+  publik belum diimplementasikan.
+- 1cdcdf5: Bagian pertama PV-016: format state tersimpan PivotGrid versi 1 diperluas dan
+  parser/serializer kompatibel mundur (modul internal `pivot-grid-state-format`).
+  Payload baru berbentuk `{ version: 1, fields: [{ id, area, sortOrder?,
+filterValues?, visible? }], expandedRows, expandedColumns }`; urutan `fields`
+  adalah urutan field. Payload lama tanpa `fields` tetap diterima sebagai "state
+  fields tidak tersimpan", `fields: []` sah, versi selain 1 ditolak, dan penulisan
+  selalu memakai bentuk baru. Parser memvalidasi penuh dan menyaring payload
+  malformed menjadi `null`: id unik non-kosong, area enum, `sortOrder` hanya
+  `asc`/`desc`, `filterValues` array nilai JSON primitif, `visible` boolean,
+  batas jumlah field (200), filter values per field (1000), panjang string, dan
+  panjang JSON mentah; properti asing seperti metadata definisi diabaikan.
+  `applyStoredFields` melakukan overlay state mutable by id, membuang id tak
+  dikenal, menambahkan field definisi baru di akhir sesuai urutan definisi,
+  mempertahankan metadata definisi, serta memvalidasi hasil lewat
+  `validatePivotFields` dengan fallback ke definisi asli bila overlay membuat
+  model tidak valid. `pruneExpandedPaths` membuang path ekspansi yang bukan grup
+  valid. `pivot-grid-state.ts` memakai parser/serializer baru untuk membaca dan
+  menulis state ekspansi; renderer belum menyimpan/memulihkan fields (itu
+  PV-016 bagian 2).
+- 1bc88e4: Rilis `1.2.0`: renderer PivotGrid (PV-010 skeleton, windowing, sticky header +
+  sinkronisasi scroll, styling token tema + scrollport, navigasi keyboard) dan
+  state ekspansi (PV-011 runtime + persistensi). Rilis ini `minor` karena
+  `@simpleuijs/pivotgrid` mengekspor modul publik baru (`buildPivotLayout`,
+  `computePivotWindow`, `computePivotHeaderWindow`, beserta tipe pendukungnya).
+  Seluruh 11 paket pada fixed group naik bersama ke `1.2.0`. Changeset ini juga
+  menjaga job Changeset tetap hijau karena PR rilis menyentuh `src` (konstanta
+  `VERSION`). Publish dilakukan terpisah lewat tag `v1.2.0`, bukan oleh PR ini.
+- Updated dependencies [1bc88e4]
+  - @simpleuijs/core@1.2.1
+
 ## 1.2.0
 
 ### Minor Changes
