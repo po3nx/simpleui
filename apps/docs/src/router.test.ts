@@ -23,6 +23,9 @@ describe('findPage', () => {
 
   it('menemukan halaman DataGrid dan API reference', () => {
     expect(findPage('datagrid', NAV_SECTIONS)?.title).toBe('DataGrid');
+    expect(findPage('pivotgrid', NAV_SECTIONS)?.markdown).toContain(
+      'createPivotGrid',
+    );
     expect(findPage('datagrid-api', NAV_SECTIONS)?.markdown).toContain(
       'createDataGrid',
     );

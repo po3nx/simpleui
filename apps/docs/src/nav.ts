@@ -7,6 +7,7 @@ import datagrid from '../content/datagrid.md?raw';
 import instalasi from '../content/instalasi.md?raw';
 import monitoring from '../content/monitoring.md?raw';
 import pengantar from '../content/pengantar.md?raw';
+import pivotgrid from '../content/pivotgrid.md?raw';
 import rilis from '../content/rilis.md?raw';
 import tema from '../content/tema.md?raw';
 import upgrade from '../content/upgrade.md?raw';
@@ -44,6 +45,10 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         markdown: datagridA11y,
       },
     ],
+  },
+  {
+    title: 'PivotGrid',
+    pages: [{ slug: 'pivotgrid', title: 'PivotGrid', markdown: pivotgrid }],
   },
   {
     title: 'Rilis',
