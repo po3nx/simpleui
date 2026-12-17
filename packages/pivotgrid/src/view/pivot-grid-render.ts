@@ -1,5 +1,6 @@
 import { createElement, setAttributes } from '@simpleuijs/core';
 
+import type { PivotCellPreparedEvent } from '../api/types.js';
 import type { PivotCube } from '../data/cube.js';
 import {
   type PivotHeaderWindow,
@@ -123,6 +124,10 @@ export interface PivotGridRenderResult {
   readonly rowGroups: PivotGroupIndex;
   /** Indeks grup expandable poros kolom dari tree layout. */
   readonly columnGroups: PivotGroupIndex;
+  /** Lebar band header baris efektif render ini (getter opsi). */
+  readonly rowHeaderWidth: number;
+  /** Tinggi band header kolom efektif render ini (getter opsi). */
+  readonly columnHeaderHeight: number;
 }
 
 /** Teks header: key member, atau label grand total untuk node sintetis. */
@@ -323,6 +328,9 @@ interface DataCellContext<T> {
   readonly instanceId: number;
   /** Sel aktif (indeks data) yang diberi penanda visual; `null` = tidak ada. */
   readonly activeCell: PivotActiveCell | null;
+  /** Callback publik pra-persiapan sel (dipanggil per sel data per render). */
+  readonly onCellPrepared?:
+    ((event: PivotCellPreparedEvent) => void) | undefined;
 }
 
 /**
@@ -337,13 +345,14 @@ function createDataCell<T>(
   position: { readonly row: number; readonly column: number },
 ): HTMLElement {
   const cubeCell = context.cube.getCell(row.path, column.path);
-  const value =
+  const raw =
     context.measureId === undefined
       ? null
       : cubeCell?.values[context.measureId];
+  const value = raw === null || raw === undefined ? null : raw;
   const cell = createElement('div', {
     className: totalDataCellClassName(row, column),
-    text: value === null || value === undefined ? '' : String(value),
+    text: value === null ? '' : String(value),
   });
   const active = context.activeCell;
   setAttributes(cell, {
@@ -354,6 +363,8 @@ function createDataCell<T>(
     ),
     role: 'gridcell',
     'aria-colindex': context.rowLevels + position.column + 1,
+    'data-pivot-row-index': position.row,
+    'data-pivot-column-index': position.column,
     'data-pivot-active':
       active !== null &&
       active.row === position.row &&
@@ -367,6 +378,12 @@ function createDataCell<T>(
     cell.style.transform = `translateX(${context.columnShift}px)`;
   }
   applyColumnWidth(cell, context.columnWidths, position.column);
+  context.onCellPrepared?.({
+    rowPath: row.path,
+    columnPath: column.path,
+    value,
+    element: cell,
+  });
   return cell;
 }
 
@@ -475,6 +492,7 @@ function buildBands<T>(context: BandContext<T>): HTMLElement[] {
     columnWidths: context.options.columnWidths,
     instanceId: context.instanceId,
     activeCell: context.activeCell,
+    onCellPrepared: context.options.onCellPrepared,
     groups: context.rowGroups,
     expansion: context.expansion,
   });
@@ -628,5 +646,7 @@ export function renderGrid<T>(
     layout,
     rowGroups,
     columnGroups,
+    rowHeaderWidth: geometry.rowHeaderWidth,
+    columnHeaderHeight: geometry.headerHeight,
   };
 }

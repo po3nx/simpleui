@@ -1,6 +1,6 @@
 import type { PivotField } from '../api/types.js';
 import { buildPivotCube, type PivotCube } from '../data/cube.js';
-import type { PivotLayout } from '../model/layout.js';
+import type { PivotLayout, PivotLayoutOptions } from '../model/layout.js';
 
 import {
   applyPivotStateFields,
@@ -60,14 +60,42 @@ function mergeLayout<T>(
   next: PivotGridViewUpdateOptions<T>,
 ): PivotLayout | undefined {
   if (next.layout !== undefined) return next.layout;
-  // Cube/data/field baru tanpa layout baru membuang layout lama.
+  // Cube/data/field/opsi layout publik baru tanpa layout baru membuang layout
+  // lama supaya tidak ada layout basi yang dipasangkan dengan cube baru.
   if (
     next.cube !== undefined ||
     next.data !== undefined ||
-    next.fields !== undefined
+    next.dataSource !== undefined ||
+    next.fields !== undefined ||
+    next.showGrandTotals !== undefined ||
+    next.grandTotalsPosition !== undefined ||
+    next.showSubtotals !== undefined
   )
     return undefined;
   return current.layout;
+}
+
+function mergeLayoutOptions<T>(
+  current: PivotGridViewOptions<T>,
+  next: PivotGridViewUpdateOptions<T>,
+): PivotLayoutOptions | undefined {
+  const base = next.layoutOptions ?? current.layoutOptions;
+  const showGrandTotals = next.showGrandTotals;
+  const grandTotalsPosition = next.grandTotalsPosition;
+  const showSubtotals = next.showSubtotals;
+  if (
+    showGrandTotals === undefined &&
+    grandTotalsPosition === undefined &&
+    showSubtotals === undefined
+  ) {
+    return base;
+  }
+  return {
+    ...base,
+    ...(showGrandTotals !== undefined ? { showGrandTotals } : {}),
+    ...(grandTotalsPosition !== undefined ? { grandTotalsPosition } : {}),
+    ...(showSubtotals !== undefined ? { showSubtotals } : {}),
+  };
 }
 
 type LayoutDataUpdate<T> = {
@@ -95,6 +123,37 @@ export function changesLayoutData<T>(options: LayoutDataUpdate<T>): boolean {
  * Metrik lebar juga diganti sebagai satu kelompok agar `columnWidth` dan
  * `columnWidths` lama tidak bercampur dengan yang baru.
  */
+function mergeExtendedOptions<T>(
+  current: PivotGridViewOptions<T>,
+  next: PivotGridViewUpdateOptions<T>,
+  dataSource: PivotGridViewOptions<T>['dataSource'],
+): Pick<
+  PivotGridViewOptions<T>,
+  | 'dataSource'
+  | 'export'
+  | 'rtlEnabled'
+  | 'locale'
+  | 'cellTemplate'
+  | 'onCellClick'
+  | 'onCellPrepared'
+  | 'onExported'
+  | 'onStateChanged'
+  | 'onDisposing'
+> {
+  return {
+    dataSource,
+    export: mergeField(next.export, current.export),
+    rtlEnabled: mergeField(next.rtlEnabled, current.rtlEnabled),
+    locale: mergeField(next.locale, current.locale),
+    cellTemplate: mergeField(next.cellTemplate, current.cellTemplate),
+    onCellClick: mergeField(next.onCellClick, current.onCellClick),
+    onCellPrepared: mergeField(next.onCellPrepared, current.onCellPrepared),
+    onExported: mergeField(next.onExported, current.onExported),
+    onStateChanged: mergeField(next.onStateChanged, current.onStateChanged),
+    onDisposing: mergeField(next.onDisposing, current.onDisposing),
+  };
+}
+
 export function mergeOptions<T>(
   current: PivotGridViewOptions<T>,
   next: PivotGridViewUpdateOptions<T> | undefined,
@@ -102,17 +161,23 @@ export function mergeOptions<T>(
   if (next === undefined) return current;
   const widthSource =
     next.columnWidth !== undefined || next.columnWidths !== undefined;
+  const dataSource = mergeField(next.dataSource, current.dataSource);
+  const arraySource =
+    next.dataSource !== undefined && Array.isArray(next.dataSource)
+      ? (next.dataSource as readonly T[])
+      : undefined;
   return {
     container: current.container,
     cube: next.cube ?? current.cube,
-    data: mergeField(next.data, current.data),
+    data: next.data !== undefined ? next.data : (arraySource ?? current.data),
     fields: mergeField(next.fields, current.fields),
     fieldChooser: mergeField(next.fieldChooser, current.fieldChooser),
     onFieldsChange: mergeField(next.onFieldsChange, current.onFieldsChange),
     layout: mergeLayout(current, next),
-    layoutOptions: mergeField(next.layoutOptions, current.layoutOptions),
+    layoutOptions: mergeLayoutOptions(current, next),
     expandAll: mergeField(next.expandAll, current.expandAll),
     stateStoring: mergeField(next.stateStoring, current.stateStoring),
+    ...mergeExtendedOptions(current, next, dataSource),
     onFieldValueExpanded: mergeField(
       next.onFieldValueExpanded,
       current.onFieldValueExpanded,
@@ -211,5 +276,38 @@ export function restoreFieldsOptions<T>(
       options.fields,
       restored.fields,
     ),
+  };
+}
+
+/**
+ * Normalisasi opsi publik pada konstruktor: `dataSource` array menjadi `data`
+ * (bila `data` internal tidak diberikan) dan opsi layout publik dilipat ke
+ * `layoutOptions` yang menjadi sumber efektif render.
+ */
+export function normalizePublicOptions<T>(
+  options: PivotGridViewOptions<T>,
+): PivotGridViewOptions<T> {
+  let next = options;
+  if (next.data === undefined && Array.isArray(next.dataSource)) {
+    next = { ...next, data: next.dataSource as readonly T[] };
+  }
+  const showGrandTotals = next.showGrandTotals;
+  const grandTotalsPosition = next.grandTotalsPosition;
+  const showSubtotals = next.showSubtotals;
+  if (
+    showGrandTotals === undefined &&
+    grandTotalsPosition === undefined &&
+    showSubtotals === undefined
+  ) {
+    return next;
+  }
+  return {
+    ...next,
+    layoutOptions: {
+      ...next.layoutOptions,
+      ...(showGrandTotals !== undefined ? { showGrandTotals } : {}),
+      ...(grandTotalsPosition !== undefined ? { grandTotalsPosition } : {}),
+      ...(showSubtotals !== undefined ? { showSubtotals } : {}),
+    },
   };
 }
