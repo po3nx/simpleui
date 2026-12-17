@@ -150,10 +150,12 @@ import {
  * - Presedensi restore: `layoutOptions.expandedRows`/`expandedColumns`
  *   eksplisit tidak pernah ditimpa; poros yang tidak eksplisit memakai state
  *   tersimpan; `expandAll` hanya fallback saat tidak ada state tersimpan.
- * - Format tersimpan `{ version: 1, expandedRows, expandedColumns }` berisi
- *   path grup (bukan baris flatten). Backend `localStorage`/`sessionStorage`/
- *   `memory`; kegagalan baca/tulis (JSON rusak, versi beda, bentuk salah,
- *   kuota, security error) diabaikan tanpa throw dan jatuh ke state default.
+ * - Format tersimpan `{ version: 1, fields, expandedRows, expandedColumns }`
+ *   berisi path grup (bukan baris flatten); `fields` belum diisi renderer
+ *   (selalu `[]`) sampai integrasi PV-016 bagian 2. Backend `localStorage`/
+ *   `sessionStorage`/`memory`; kegagalan baca/tulis (JSON rusak, versi beda,
+ *   bentuk salah, kuota, security error) diabaikan tanpa throw dan jatuh ke
+ *   state default. Payload lama tanpa `fields` tetap dibaca.
  * - Penulisan setelah toggle memakai debounce `savingTimeout` (default
  *   150 ms) dan di-flush oleh `destroy()` supaya tidak ada state hilang.
  *   `update({ stateStoring })` mengganti backend: state tertunda ditulis ke

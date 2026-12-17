@@ -270,13 +270,16 @@ describe('PivotGridView — persistensi Web Storage (PV-011 bagian 2)', () => {
 
     const raw = window.localStorage.getItem(storageKey) as string;
     const stored = JSON.parse(raw) as Record<string, unknown>;
-    // Format serialisasi: hanya tiga field kontrak, versi 1.
+    // Format serialisasi PV-016 bagian 1: versi 1 dengan `fields` (renderer
+    // belum menyimpan state fields, jadi selalu array kosong).
     expect(Object.keys(stored)).toEqual([
       'version',
+      'fields',
       'expandedRows',
       'expandedColumns',
     ]);
     expect(stored['version']).toBe(1);
+    expect(stored['fields']).toEqual([]);
     // Yang disimpan adalah path GRUP (A/X, A/Y, B, B/Z), bukan leaf
     // (S1/S2) maupun baris subtotal hasil flatten.
     expect(stored['expandedRows']).toEqual([
@@ -295,6 +298,32 @@ describe('PivotGridView — persistensi Web Storage (PV-011 bagian 2)', () => {
     expect(rowCount(second.view)).toBe(5);
     expect(ariaExpanded(second.view, 'row', ['A'])).toBe('false');
     expect(ariaExpanded(second.view, 'row', ['B'])).toBe('true');
+  });
+
+  it('payload lama tanpa fields tetap dapat dipulihkan', () => {
+    const storageKey = uniqueKey('legacy');
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        version: 1,
+        expandedRows: [['A', 'X'], ['A', 'Y'], ['B'], ['B', 'Z']],
+        expandedColumns: [['2024'], ['2025']],
+      }),
+    );
+
+    const { view } = mount(orderCube(), {
+      stateStoring: storing('localStorage', storageKey),
+    });
+    expect(rowCount(view)).toBe(5);
+    expect(ariaExpanded(view, 'row', ['A'])).toBe('false');
+    expect(ariaExpanded(view, 'row', ['B'])).toBe('true');
+
+    // Penulisan berikutnya selalu memakai bentuk baru (dengan fields).
+    toggleRow(view, ['B']);
+    view.destroy();
+    const stored = storedJson(storageKey);
+    expect(stored['version']).toBe(1);
+    expect(stored['fields']).toEqual([]);
   });
 
   it('sessionStorage menyimpan dan memulihkan state per poros', () => {

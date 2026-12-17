@@ -1,5 +1,12 @@
 import type { PivotState, PivotStateStoringOptions } from '../api/types.js';
 
+import {
+  parsePivotState,
+  PIVOT_STATE_VERSION,
+  serializePivotState,
+  type StoredPivotState,
+} from './pivot-grid-state-format.js';
+
 /**
  * Persistensi state ekspansi renderer PivotGrid (PV-011 bagian 2) — internal.
  *
@@ -8,9 +15,11 @@ import type { PivotState, PivotStateStoringOptions } from '../api/types.js';
  * terhadap opsi layout) tetap di `pivot-grid-expand.ts`; lifecycle renderer
  * tetap di `pivot-grid-view.ts`.
  *
- * Format serialisasi:
- * - Satu nilai JSON per `storageKey`, berisi subset `PivotState`:
- *   `{ version: 1, expandedRows: string[][], expandedColumns: string[][] }`.
+ * Format serialisasi (PV-016 bagian 1, rincian di `pivot-grid-state-format.ts`):
+ * - Satu nilai JSON per `storageKey`, berbentuk
+ *   `{ version: 1, fields: StoredPivotFieldState[], expandedRows, expandedColumns }`.
+ *   Renderer belum menyimpan state fields; penulisan selalu memakai bentuk baru
+ *   dengan `fields: []`, dan payload lama tanpa `fields` tetap terbaca.
  * - Yang disimpan adalah PATH GRUP, bukan baris hasil flatten layout. Baris
  *   hasil flatten bergantung pada data dan opsi (`showSubtotals`,
  *   `showGrandTotals`, dst.), sehingga tidak boleh menjadi kontrak persisten.
@@ -34,8 +43,7 @@ import type { PivotState, PivotStateStoringOptions } from '../api/types.js';
  * grid dilepas.
  */
 
-/** Versi format state tersimpan; hanya versi ini yang dipulihkan. */
-export const PIVOT_STATE_VERSION = 1 as const;
+export { PIVOT_STATE_VERSION };
 
 /** Kunci penyimpanan default saat `stateStoring.storageKey` tidak diisi. */
 export const DEFAULT_PIVOT_STATE_STORAGE_KEY = 'simpleui-pivot-expanded';
@@ -45,7 +53,7 @@ export const DEFAULT_PIVOT_STATE_SAVING_TIMEOUT = 150;
 
 /**
  * Bentuk state ekspansi yang disimpan. Subset `PivotState` tanpa `fields`
- * (renderer tidak memiliki state field) dan tanpa baris hasil flatten.
+ * (renderer belum memiliki state field) dan tanpa baris hasil flatten.
  */
 export type PivotStoredExpansion = Pick<
   PivotState,
@@ -120,63 +128,24 @@ function resolveStorage(
   return storage === null ? null : safeStorage(storage);
 }
 
-/** Satu path = array string; dipakai memvalidasi bentuk JSON mentah. */
-function isPathArray(value: unknown): value is readonly string[] {
-  if (!Array.isArray(value)) return false;
-  for (const segment of value) {
-    if (typeof segment !== 'string') return false;
-  }
-  return true;
-}
-
-/** Daftar path yang valid; `null` bila bentuknya salah. */
-function parsePaths(value: unknown): readonly (readonly string[])[] | null {
-  if (!Array.isArray(value)) return null;
-  const paths: (readonly string[])[] = [];
-  for (const path of value) {
-    if (!isPathArray(path)) return null;
-    paths.push([...path]);
-  }
-  return paths;
-}
-
 /**
- * Baca state tersimpan dengan validasi penuh. `null` berarti data tidak ada,
- * JSON rusak, versi berbeda, atau bentuknya salah — semuanya jatuh ke state
- * default tanpa throw. Path disalin agar hasil parse tidak bisa memutasi input.
+ * Baca state tersimpan dengan validasi penuh memakai format baru. `null`
+ * berarti data tidak ada/rusak/versi berbeda/bentuk salah — semuanya jatuh ke
+ * state default tanpa throw. Payload lama tanpa `fields` tetap diterima dengan
+ * `fields` tidak ada pada hasil.
  */
 export function parsePivotStoredExpansion(
   raw: string | null,
-): PivotStoredExpansion | null {
-  if (raw === null) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== 'object' || parsed === null) return null;
-  const record = parsed as Record<string, unknown>;
-  if (record['version'] !== PIVOT_STATE_VERSION) return null;
-  const expandedRows = parsePaths(record['expandedRows']);
-  const expandedColumns = parsePaths(record['expandedColumns']);
-  if (expandedRows === null || expandedColumns === null) return null;
-  return {
-    version: PIVOT_STATE_VERSION,
-    expandedRows,
-    expandedColumns,
-  };
+): StoredPivotState | null {
+  return parsePivotState(raw);
 }
 
-/** Serialisasi state ke JSON; selalu memakai versi format saat ini. */
-export function serializePivotStoredExpansion(
-  state: PivotStoredExpansion,
-): string {
-  return JSON.stringify({
-    version: PIVOT_STATE_VERSION,
-    expandedRows: state.expandedRows.map((path) => [...path]),
-    expandedColumns: state.expandedColumns.map((path) => [...path]),
-  });
+/**
+ * Serialisasi state ke JSON bentuk baru; selalu memakai versi format saat ini
+ * dan selalu menulis properti `fields` (default `[]`).
+ */
+export function serializePivotStoredExpansion(state: StoredPivotState): string {
+  return serializePivotState(state);
 }
 
 /**
@@ -186,9 +155,9 @@ export function serializePivotStoredExpansion(
  */
 export interface PivotExpansionPersistence {
   /** State tersimpan yang sudah divalidasi; `null` = pakai state default. */
-  restore(): PivotStoredExpansion | null;
+  restore(): StoredPivotState | null;
   /** Jadwalkan penulisan (debounce); panggilan berikutnya menunda yang lama. */
-  schedule(state: PivotStoredExpansion): void;
+  schedule(state: StoredPivotState): void;
   /** Tulis state tertunda segera; tidak melakukan apa pun bila tidak ada. */
   flush(): void;
   /** Flush lalu nonaktifkan pegangan (panggilan lanjutan menjadi no-op). */
@@ -211,7 +180,7 @@ export function createExpansionPersistence(
     0,
     options.savingTimeout ?? DEFAULT_PIVOT_STATE_SAVING_TIMEOUT,
   );
-  let pending: PivotStoredExpansion | null = null;
+  let pending: StoredPivotState | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
 
