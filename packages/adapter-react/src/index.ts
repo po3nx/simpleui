@@ -44,3 +44,4 @@ export function createReactBridge(): AdapterBridge {
 }
 
 export { DataGrid, type DataGridProps } from './grid.js';
+export { PivotGrid, type PivotGridProps } from './pivot-grid.js';
