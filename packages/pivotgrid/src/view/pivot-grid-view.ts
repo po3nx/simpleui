@@ -1,14 +1,37 @@
-import { createElement } from '@simpleuijs/core';
+/* eslint-disable max-lines -- renderer PivotGrid menyatukan opsi, lifecycle, dan event; helper murni dipisah ke pivot-grid-api.ts. */
+import {
+  createElement,
+  createScheduler,
+  type Scheduler,
+} from '@simpleuijs/core';
 
 import type {
+  PivotCellClickEvent,
+  PivotCellPreparedEvent,
+  PivotDataSourceInput,
+  PivotDisposingEvent,
   PivotExpandEvent,
+  PivotExportedEvent,
   PivotField,
+  PivotFieldArea,
+  PivotGridOptions,
   PivotState,
+  PivotStateChangedEvent,
   PivotStateStoringOptions,
+  PivotStore,
 } from '../api/types.js';
 import type { PivotCube } from '../data/cube.js';
 import type { PivotLayout, PivotLayoutOptions } from '../model/layout.js';
 
+import {
+  collectFieldValues,
+  collectRowData,
+  readPivotOption,
+  resolveFieldArea,
+  samePivotState,
+  withLayoutOption,
+  type PivotPublicLayoutOption,
+} from './pivot-grid-api.js';
 import {
   renderGrid,
   type PivotGridRenderResult,
@@ -55,6 +78,7 @@ import {
 import {
   changesLayoutData,
   mergeOptions,
+  normalizePublicOptions,
   rebuildForFields,
   resolveCube,
   restoreFieldsOptions,
@@ -222,6 +246,34 @@ import {
  *   mendukung `cancel()`. Semua method state/ekspansi aman dipanggil setelah
  *   `destroy()` (no-op) dan pada grid kosong.
  *
+ * API opsi/lifecycle + event (langkah 2, belum diekspor publik):
+ * - `option(name, value?)` memakai nama opsi publik `PivotGridOptions`.
+ *   `dataSource` array dipetakan ke `data`; opsi layout publik dipetakan ke
+ *   `layoutOptions`; `fields`/`dataSource`/`expandAll` membangun ulang layout
+ *   dan memangkas path ekspansi yang tidak valid. `rtlEnabled`, `locale`,
+ *   `cellTemplate`, `export`, `onExported`, dan `dataSource` non-array
+ *   disimpan untuk getter tetapi belum diterapkan ke DOM.
+ * - `refresh()` dan `repaint()` setara: render ulang dari cube/layout/opsi saat
+ *   ini. `beginUpdate()`/`endUpdate()` menunda render (nested) dan
+ *   menggabungkannya satu kali di `endUpdate()` terluar memakai scheduler core;
+ *   `endUpdate()` tanpa `beginUpdate()` no-op.
+ * - `getDataSource()` mengembalikan array/dataSource tersimpan atau `undefined`
+ *   pada mode cube. `getFieldArea()` membaca definisi aktif lalu poros cube.
+ *   `getFieldValues()` mengembalikan nilai unik mentah dari `data` (mode array)
+ *   atau key member poros cube; field tanpa peta member mengembalikan `[]`.
+ * - `onCellClick` dipanggil untuk klik sel data dengan payload path, value, dan
+ *   `rowData` (baris sumber yang cocok; `[]` pada mode cube). Tidak ada aksi
+ *   lanjut setelah handler, sehingga `cancel()` tidak membatalkan aksi apa pun.
+ * - `onCellPrepared` dipanggil untuk setiap sel data pada setiap render
+ *   (termasuk render ulang scroll/opsi), setelah atribut dan ukuran sel siap.
+ * - `onStateChanged` dipanggil hanya bila state fields/ekspansi benar-benar
+ *   berubah akibat aksi/API, setelah render dan persistensi dijadwalkan; tidak
+ *   pada konstruksi/restore. Aksi no-op tidak menembakkan event.
+ * - `onDisposing` dipanggil sekali saat `destroy()`/`dispose()` sebelum DOM
+ *   dilepas; `PivotDisposingEvent` tidak memiliki `cancel()`.
+ * - Seluruh method aman setelah dispose: mutator no-op, getter mengembalikan
+ *   nilai/snapshot terakhir.
+ *
  * Aturan degradasi WAJIB (kompatibilitas bagian 1):
  * - Ukuran viewport diambil dari opsi `viewportHeight`/`viewportWidth`; bila
  *   tidak diberikan, dari `container.clientHeight`/`clientWidth` saat render.
@@ -327,6 +379,29 @@ export interface PivotGridViewOptions<T = unknown> {
    * model fields tetapi tidak membangun ulang cube pemanggil.
    */
   readonly stateStoring?: PivotStateStoringOptions | undefined;
+  /**
+   * Opsi publik pra-factory (langkah 2). `dataSource` bentuk array dipetakan
+   * ke `data`; `DataStore`/`PivotStore` disimpan tanpa diterapkan sampai
+   * langkah remote. `showGrandTotals`/`grandTotalsPosition`/`showSubtotals`
+   * dipetakan ke `layoutOptions`. `rtlEnabled`/`locale`/`cellTemplate`/
+   * `export`/`onExported` disimpan dan dikembalikan getter tanpa efek DOM.
+   */
+  readonly dataSource?: PivotDataSourceInput<T> | PivotStore | undefined;
+  readonly showGrandTotals?: PivotGridOptions<T>['showGrandTotals'] | undefined;
+  readonly grandTotalsPosition?:
+    PivotGridOptions<T>['grandTotalsPosition'] | undefined;
+  readonly showSubtotals?: boolean | undefined;
+  readonly export?: PivotGridOptions<T>['export'] | undefined;
+  readonly rtlEnabled?: boolean | undefined;
+  readonly locale?: string | undefined;
+  readonly cellTemplate?: PivotGridOptions<T>['cellTemplate'] | undefined;
+  readonly onCellClick?: ((event: PivotCellClickEvent<T>) => void) | undefined;
+  readonly onCellPrepared?:
+    ((event: PivotCellPreparedEvent) => void) | undefined;
+  readonly onExported?: ((event: PivotExportedEvent) => void) | undefined;
+  readonly onStateChanged?:
+    ((event: PivotStateChangedEvent) => void) | undefined;
+  readonly onDisposing?: ((event: PivotDisposingEvent) => void) | undefined;
   /** Handler grup baris/kolom yang baru dibuka (PV-011). */
   readonly onFieldValueExpanded?:
     ((event: PivotExpandEvent) => void) | undefined;
@@ -406,8 +481,45 @@ export type ResolvedPivotGridViewOptions<T = unknown> =
 export interface PivotGridView<T = unknown> {
   /** Root `role="grid"`; elemen yang sama dipakai ulang oleh `update()`. */
   readonly element: HTMLElement;
+  /** `true` setelah `destroy()`/`dispose()` dipanggil. */
+  readonly isDisposed: boolean;
+  /**
+   * Getter/setter opsi publik (nama sama dengan `PivotGridOptions`). Getter
+   * mengembalikan nilai efektif; setter opsi yang belum didukung hanya
+   * menyimpan nilai tanpa mengklaim efek. Setter aman no-op pasca-dispose.
+   */
+  option<K extends keyof PivotGridOptions<T>>(name: K): PivotGridOptions<T>[K];
+  option<K extends keyof PivotGridOptions<T>>(
+    name: K,
+    value: PivotGridOptions<T>[K],
+  ): void;
+  /** Tunda render sampai pasangan `endUpdate()` terluar; mendukung nested. */
+  beginUpdate(): void;
+  /** Selesaikan satu tingkat update; flush render bila kedalaman mencapai 0. */
+  endUpdate(): void;
+  /** Render ulang dari cube/layout/opsi saat ini (alias semantik `repaint`). */
+  refresh(): void;
+  /** Render ulang dari cube/layout/opsi saat ini (alias semantik `refresh`). */
+  repaint(): void;
+  /**
+   * Sumber data yang diberikan: array `data`/`dataSource` mode array, atau
+   * `dataSource` tersimpan. Mode cube tanpa data mengembalikan `undefined`
+   * (bukan cube, karena `PivotDataSourceInput` tidak mencakup cube).
+   */
+  getDataSource(): PivotDataSourceInput<T> | PivotStore | undefined;
+  /**
+   * Nilai unik field (async, kontrak API publik). Mode array: nilai mentah
+   * dari `data`; mode cube: key member poros baris/kolom yang tersedia, atau
+   * array kosong bila field tidak punya peta member.
+   */
+  getFieldValues(fieldId: string): Promise<readonly unknown[]>;
+  /** Area field saat ini dari definisi aktif atau poros cube. */
+  getFieldArea(fieldId: string): PivotFieldArea | undefined;
   update(options?: PivotGridViewUpdateOptions<T>): void;
+  /** Lepas seluruh listener/DOM; idempoten dan aman dipanggil berulang. */
   destroy(): void;
+  /** Alias idempoten `destroy()`. */
+  dispose(): void;
   /**
    * State konsisten saat ini: fields mutable aktif dalam urutan aktif
    * (`id`, `area`, `sortOrder?`, `filterValues?`, `visible?`) + path grup
@@ -447,11 +559,24 @@ export interface PivotGridView<T = unknown> {
   collapseColumn(path: readonly string[]): void;
 }
 
+interface PivotCellPosition {
+  readonly row: number;
+  readonly column: number;
+}
+
+function readCellPosition(cell: HTMLElement): PivotCellPosition | null {
+  const row = Number.parseInt(cell.dataset['pivotRowIndex'] ?? '', 10);
+  const column = Number.parseInt(cell.dataset['pivotColumnIndex'] ?? '', 10);
+  if (!Number.isInteger(row) || !Number.isInteger(column)) return null;
+  return { row, column };
+}
+
 class PivotGridViewImpl<T> implements PivotGridView<T> {
   readonly element: HTMLElement;
   readonly #instanceId: number;
   readonly #a11y: PivotGridA11y;
   readonly #keyboard: PivotGridKeyboard;
+  readonly #scheduler: Scheduler;
   #scroll: PivotScrollSync | null = null;
   #scrollTarget: HTMLElement | null = null;
   #mode: PivotScrollMode;
@@ -461,6 +586,15 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   /** Toolbar + tombol pembuka + dialog chooser (PV-013 bagian 3). */
   readonly #chooser: PivotGridChooser;
   #destroyed = false;
+  /** Kedalaman beginUpdate/endUpdate; render ditunda selama > 0. */
+  #updateDepth = 0;
+  #renderPending = false;
+  #persistPending = false;
+  /** State sebelum batch update untuk event onStateChanged tunggal. */
+  #batchStartState: PivotState | null = null;
+  /** Geometri efektif render terakhir untuk getter rowHeaderWidth/height. */
+  #effectiveRowHeaderWidth: number | undefined;
+  #effectiveColumnHeaderHeight: number | undefined;
   #rowWindowed = false;
   #columnWindowed = false;
   /** Sel aktif (indeks data absolut); `null` sampai fokus/navigasi pertama. */
@@ -499,7 +633,11 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     const restored = this.#persistence?.restore() ?? null;
     this.#fieldDefinitions =
       options.fields === undefined ? undefined : [...options.fields];
-    this.#options = restoreFieldsOptions(options, restored);
+    this.#options = restoreFieldsOptions(
+      normalizePublicOptions(options),
+      restored,
+    );
+    this.#scheduler = createScheduler();
     const cube = resolveCube(this.#options);
     if (cube === undefined) {
       throw new Error(
@@ -552,8 +690,85 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#render();
   }
 
+  get isDisposed(): boolean {
+    return this.#destroyed;
+  }
+
+  option<K extends keyof PivotGridOptions<T>>(name: K): PivotGridOptions<T>[K];
+  option<K extends keyof PivotGridOptions<T>>(
+    name: K,
+    value: PivotGridOptions<T>[K],
+  ): void;
+  option<K extends keyof PivotGridOptions<T>>(
+    name: K,
+    ...rest: [value?: PivotGridOptions<T>[K]]
+  ): PivotGridOptions<T>[K] | void {
+    if (rest.length > 0) {
+      this.#setOption(name, rest[0] as PivotGridOptions<T>[K]);
+      return;
+    }
+    return readPivotOption(name, {
+      options: this.#options,
+      effectiveRowHeaderWidth: this.#effectiveRowHeaderWidth,
+      effectiveColumnHeaderHeight: this.#effectiveColumnHeaderHeight,
+    }) as PivotGridOptions<T>[K];
+  }
+
+  beginUpdate(): void {
+    if (this.#destroyed) return;
+    if (this.#updateDepth === 0) this.#batchStartState = this.#buildState();
+    this.#updateDepth += 1;
+  }
+
+  endUpdate(): void {
+    if (this.#destroyed || this.#updateDepth === 0) return;
+    this.#updateDepth -= 1;
+    if (this.#updateDepth > 0) return;
+    const start = this.#batchStartState;
+    this.#batchStartState = null;
+    if (this.#renderPending) {
+      this.#renderPending = false;
+      this.#render();
+    }
+    if (this.#updateDepth === 0) this.#chooser.sync();
+    const after = this.#buildState();
+    const changed = start !== null && !samePivotState(start, after);
+    if (this.#persistPending || changed) {
+      this.#persistPending = false;
+      this.#persist();
+    }
+    if (changed) this.#options.onStateChanged?.({ state: after });
+  }
+
+  refresh(): void {
+    this.#render();
+  }
+
+  repaint(): void {
+    this.#render();
+  }
+
+  getDataSource(): PivotDataSourceInput<T> | PivotStore | undefined {
+    return this.#options.dataSource ?? this.#options.data;
+  }
+
+  getFieldValues(fieldId: string): Promise<readonly unknown[]> {
+    return Promise.resolve(
+      collectFieldValues(this.#options, this.#cube, fieldId),
+    );
+  }
+
+  getFieldArea(fieldId: string): PivotFieldArea | undefined {
+    return resolveFieldArea(this.#options, this.#cube, fieldId);
+  }
+
+  dispose(): void {
+    this.destroy();
+  }
+
   update(options?: PivotGridViewUpdateOptions<T>): void {
     if (this.#destroyed) return;
+    const before = this.#buildState();
     this.#options = mergeOptions(this.#options, options);
     if (options?.fields !== undefined) {
       // `update({ fields })` menetapkan definisi baru; state()/resetState()
@@ -565,12 +780,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // backend lama lebih dulu (tidak ada penulisan yang hilang), lalu pegangan
     // baru dipakai; state di memori tidak di-restore ulang agar update ini
     // tidak menimpa interaksi yang sedang berjalan.
-    if (options?.stateStoring !== undefined) {
-      this.#persistence?.dispose();
-      this.#persistence = createExpansionPersistence(
-        this.#options.stateStoring,
-      );
-    }
+    this.#applyStateStoringUpdate(options);
     // Data/opsi layout baru berarti state ekspansi lama (path dari cube lama)
     // tidak relevan lagi; mulai dari state awal opsi yang baru. Restore dari
     // storage tidak diulang di sini karena state memori adalah yang terbaru.
@@ -594,11 +804,20 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
       this.#disposeScroll();
     }
     this.#render();
-    this.#chooser.sync();
+    if (this.#updateDepth === 0) this.#chooser.sync();
     // Reset state juga mengganti nilai yang tersimpan: tulis state baru setelah
     // render (indeks grup baru sudah tersedia) agar penulisan tertunda dari
     // data lama tidak tertinggal di storage.
     if (resetExpansion) this.#persist();
+    this.#finishStateMutation(before);
+  }
+
+  #applyStateStoringUpdate(
+    update: PivotGridViewUpdateOptions<T> | undefined,
+  ): void {
+    if (update?.stateStoring === undefined) return;
+    this.#persistence?.dispose();
+    this.#persistence = createExpansionPersistence(this.#options.stateStoring);
   }
 
   getState(): PivotState {
@@ -669,6 +888,18 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // Snapshot sebelum indeks layout dilepas: getState() pasca-destroy tetap
     // mengembalikan state terakhir yang konsisten, tanpa melempar.
     this.#destroyedState = this.#buildState();
+    // `PivotDisposingEvent` hanya membawa elemen dan tidak punya `cancel()`;
+    // event dipanggil sekali sebelum listener/DOM dilepas.
+    const disposing = this.#options.onDisposing;
+    try {
+      disposing?.({ element: this.element });
+    } finally {
+      this.#disposeDom();
+    }
+  }
+
+  #disposeDom(): void {
+    this.#scheduler.dispose();
     // Flush state ekspansi yang masih tertunda (debounce) sebelum pegangan
     // persistensi dilepas, supaya toggle terakhir tidak hilang.
     this.#persistence?.dispose();
@@ -731,7 +962,25 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#render();
   }
 
+  /**
+   * Render lewat scheduler core agar permintaan beruntun digabung. Di luar
+   * batch, frame langsung di-flush sehingga kontrak API tetap sinkron; selama
+   * `beginUpdate()` render hanya ditandai tertunda dan dijalankan di
+   * `endUpdate()` terluar.
+   */
   #render(): void {
+    if (this.#destroyed) return;
+    if (this.#updateDepth > 0) {
+      this.#renderPending = true;
+      return;
+    }
+    this.#scheduler.scheduleRender(() => {
+      if (!this.#destroyed) this.#renderNow();
+    });
+    this.#scheduler.flush();
+  }
+
+  #renderNow(): void {
     // Mode + ukuran scrollport dipasang SEBELUM render supaya pengukuran
     // pertama (mis. `height` eksplisit) sudah menjadi ukuran scrollport dan
     // window tidak jatuh ke degradasi hanya karena urutan pengukuran.
@@ -759,6 +1008,8 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#layout = result.layout;
     this.#rowGroups = result.rowGroups;
     this.#columnGroups = result.columnGroups;
+    this.#effectiveRowHeaderWidth = result.rowHeaderWidth;
+    this.#effectiveColumnHeaderHeight = result.columnHeaderHeight;
     // Render menjepit sel aktif ke batas grid baru (layout bisa menyusut lewat
     // `update()`), jadi simpan nilai efektifnya.
     this.#active = result.activeCell;
@@ -834,6 +1085,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     const key = pivotPathKey(path);
     const groupPath = groups.get(key);
     if (groupPath === undefined) return false;
+    const before = this.#buildState();
     const expanded = isExpanded(this.#expansion, axis, key);
     const previous = this.#expansion;
     const anchor = captureCellAnchor(this.#layout, this.#active);
@@ -854,6 +1106,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#anchor = null;
     this.#keepActiveVisible();
     this.#persist();
+    this.#finishStateMutation(before);
     return true;
   }
 
@@ -875,7 +1128,20 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
    * path ekspansi. Debounce ditangani modul persistensi.
    */
   #persist(): void {
+    if (this.#updateDepth > 0) {
+      this.#persistPending = true;
+      return;
+    }
     this.#persistence?.schedule(this.#buildState());
+  }
+
+  /** Persist + emit onStateChanged bila state benar-benar berubah. */
+  #finishStateMutation(before: PivotState): void {
+    if (this.#destroyed || this.#updateDepth > 0) return;
+    const after = this.#buildState();
+    if (samePivotState(before, after)) return;
+    this.#persist();
+    this.#options.onStateChanged?.({ state: after });
   }
 
   /**
@@ -886,20 +1152,25 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     fields: readonly PivotField<T>[] | undefined,
     expansion: PivotExpansionState,
   ): void {
+    if (this.#destroyed) return;
+    const before = this.#buildState();
     const rebuilt = rebuildForFields(this.#options, this.#cube, fields);
     this.#options = rebuilt.options;
     this.#cube = rebuilt.cube;
     this.#expansion = expansion;
     this.#render();
     this.#persist();
+    this.#finishStateMutation(before);
   }
 
   /** Ubah state ekspansi langsung (tanpa event) lalu render + persist. */
   #changeExpansion(expansion: PivotExpansionState): void {
     if (this.#destroyed) return;
+    const before = this.#buildState();
     this.#expansion = expansion;
     this.#render();
     this.#persist();
+    this.#finishStateMutation(before);
   }
 
   /**
@@ -943,6 +1214,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
    */
   #applyFields(fields: readonly PivotField<T>[]): void {
     if (this.#destroyed || this.#options.data === undefined) return;
+    const before = this.#buildState();
     const rebuilt = rebuildForFields(this.#options, this.#cube, fields);
     this.#options = rebuilt.options;
     this.#cube = rebuilt.cube;
@@ -951,13 +1223,186 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // menimpa fields tersimpan dengan daftar kosong.
     this.#persist();
     this.#options.onFieldsChange?.(fields);
+    this.#finishStateMutation(before);
   }
 
-  /** Delegasi klik header expandable; header lain tidak memasang atribut. */
+  /** Setter `option(name, value)`; opsi tak dikenal diabaikan aman. */
+  #setOption<K extends keyof PivotGridOptions<T>>(
+    name: K,
+    value: PivotGridOptions<T>[K],
+  ): void {
+    if (this.#destroyed) return;
+    if (this.#setStructuralOption(name, value)) return;
+    if (this.#setLifecycleOption(name, value)) return;
+    // Callback dan opsi yang belum didukung: simpan nilainya saja.
+    this.#options = {
+      ...this.#options,
+      [name]: value,
+    } as PivotGridViewOptions<T>;
+    // onCellPrepared harus diterapkan ke sel yang sudah ada; callback lain
+    // cukup menunggu interaksi/render berikutnya.
+    if (name === 'onCellPrepared') this.#render();
+  }
+
+  #setStructuralOption<K extends keyof PivotGridOptions<T>>(
+    name: K,
+    value: PivotGridOptions<T>[K],
+  ): boolean {
+    switch (name) {
+      case 'fields':
+        this.#setFieldsOption(value as readonly PivotField<T>[]);
+        return true;
+      case 'dataSource':
+        this.#setDataSourceOption(
+          value as PivotDataSourceInput<T> | PivotStore,
+        );
+        return true;
+      case 'expandAll':
+        this.#setExpandAllOption(value as boolean | undefined);
+        return true;
+      case 'showGrandTotals':
+      case 'grandTotalsPosition':
+      case 'showSubtotals':
+        this.#setLayoutOption(name, value);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  #setLifecycleOption<K extends keyof PivotGridOptions<T>>(
+    name: K,
+    value: PivotGridOptions<T>[K],
+  ): boolean {
+    switch (name) {
+      case 'rowHeaderWidth':
+      case 'columnHeaderHeight':
+        this.#options = {
+          ...this.#options,
+          [name]: value,
+        } as PivotGridViewOptions<T>;
+        this.#render();
+        return true;
+      case 'fieldChooser':
+        this.#options = {
+          ...this.#options,
+          fieldChooser: value as PivotGridViewOptions<T>['fieldChooser'],
+        };
+        if (this.#updateDepth === 0) this.#chooser.sync();
+        return true;
+      case 'stateStoring':
+        this.#options = {
+          ...this.#options,
+          stateStoring: value as PivotGridViewOptions<T>['stateStoring'],
+        };
+        this.#persistence?.dispose();
+        this.#persistence = createExpansionPersistence(
+          this.#options.stateStoring,
+        );
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  #mutateState(mutate: () => void): void {
+    const before = this.#buildState();
+    mutate();
+    this.#render();
+    this.#finishStateMutation(before);
+  }
+
+  #setFieldsOption(fields: readonly PivotField<T>[]): void {
+    this.#mutateState(() => {
+      const nextFields = [...fields];
+      this.#fieldDefinitions = nextFields;
+      const rebuilt = rebuildForFields(this.#options, this.#cube, nextFields);
+      this.#options = rebuilt.options;
+      this.#cube = rebuilt.cube;
+    });
+  }
+
+  #setDataSourceOption(value: PivotDataSourceInput<T> | PivotStore): void {
+    if (!Array.isArray(value)) {
+      // DataStore/PivotStore remote belum didukung renderer; simpan saja.
+      this.#options = { ...this.#options, dataSource: value };
+      return;
+    }
+    this.#mutateState(() => {
+      const data = value as readonly T[];
+      const options = { ...this.#options, dataSource: data, data };
+      const rebuilt = rebuildForFields(options, this.#cube, options.fields);
+      this.#options = rebuilt.options;
+      this.#cube = rebuilt.cube;
+    });
+  }
+
+  #setExpandAllOption(value: boolean | undefined): void {
+    this.#mutateState(() => {
+      this.#options = { ...this.#options, expandAll: value };
+      if (value === false) {
+        this.#expansion = collapsedExpansion();
+        return;
+      }
+      // `true`/`undefined` = buka semua grup. Bila indeks grup sudah ada,
+      // pakai daftar konkret agar menang atas `layoutOptions` eksplisit.
+      const rows = this.#rowGroups;
+      const columns = this.#columnGroups;
+      this.#expansion =
+        rows === null || columns === null
+          ? allExpandedExpansion()
+          : { rows: new Map(rows), columns: new Map(columns) };
+    });
+  }
+
+  #setLayoutOption(name: PivotPublicLayoutOption, value: unknown): void {
+    this.#mutateState(() => {
+      this.#options = withLayoutOption(
+        this.#options,
+        name,
+        value as PivotGridOptions<T>[PivotPublicLayoutOption],
+      );
+    });
+  }
+
+  #handleCellClick(cell: HTMLElement): void {
+    const handler = this.#options.onCellClick;
+    const layout = this.#layout;
+    if (handler === undefined || layout === null) return;
+    const position = readCellPosition(cell);
+    if (position === null) return;
+    const row = layout.rows[position.row];
+    const column = layout.columns[position.column];
+    if (row === undefined || column === undefined) return;
+    const measureId = this.#options.measure ?? this.#cube.measures[0]?.id;
+    const raw =
+      measureId === undefined
+        ? undefined
+        : this.#cube.getCell(row.path, column.path)?.values[measureId];
+    const event: PivotCellClickEvent<T> = {
+      rowPath: [...row.path],
+      columnPath: [...column.path],
+      value: raw === undefined ? null : raw,
+      rowData: collectRowData(
+        this.#options.data,
+        this.#options.fields,
+        row.path,
+      ),
+      cancel: () => undefined,
+    };
+    handler(event);
+  }
+
+  /** Delegasi klik sel data + header expandable; header lain diabaikan. */
   #onClick = (event: MouseEvent): void => {
     if (this.#destroyed) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const cell = target.closest<HTMLElement>('[role="gridcell"]');
+    if (cell !== null && this.element.contains(cell)) {
+      this.#handleCellClick(cell);
+      return;
+    }
     const header = target.closest<HTMLElement>(
       '[data-pivot-expandable="true"]',
     );
