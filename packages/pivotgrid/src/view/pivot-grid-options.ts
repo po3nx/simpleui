@@ -2,6 +2,10 @@ import type { PivotField } from '../api/types.js';
 import { buildPivotCube, type PivotCube } from '../data/cube.js';
 import type { PivotLayout } from '../model/layout.js';
 
+import {
+  applyPivotStateFields,
+  type StoredPivotState,
+} from './pivot-grid-state-format.js';
 import type {
   PivotGridViewOptions,
   PivotGridViewUpdateOptions,
@@ -143,6 +147,69 @@ export function mergeOptions<T>(
     headerColumnWidth: mergeField(
       next.headerColumnWidth,
       current.headerColumnWidth,
+    ),
+  };
+}
+
+/**
+ * Pasang fields aktif baru lalu kembalikan opsi + cube efektif. Mode data
+ * (`data` + fields tidak kosong) membangun ulang cube dan membuang layout
+ * lama; mode cube tanpa `data` tidak menyentuh cube pemanggil (PV-016).
+ */
+export function rebuildForFields<T>(
+  options: PivotGridViewOptions<T>,
+  cube: PivotCube<T>,
+  fields: readonly PivotField<T>[] | undefined,
+): { readonly options: PivotGridViewOptions<T>; readonly cube: PivotCube<T> } {
+  const next = { ...options, fields };
+  const { data } = next;
+  if (data === undefined || fields === undefined || fields.length === 0) {
+    return { options: next, cube };
+  }
+  return {
+    options: { ...next, layout: undefined },
+    cube: buildCubeFromData(data, fields),
+  };
+}
+
+/**
+ * Cube efektif untuk `update()`: mode data membangun ulang cube saat
+ * `data`/`fields` berubah, mode lama mengganti cube hanya lewat opsi `cube`.
+ */
+export function syncCubeForUpdate<T>(
+  options: PivotGridViewOptions<T>,
+  cube: PivotCube<T>,
+  update: PivotGridViewUpdateOptions<T> | undefined,
+): PivotCube<T> {
+  if (update === undefined) return cube;
+  const { data, fields } = options;
+  if (data !== undefined && fields !== undefined && fields.length > 0) {
+    if (update.data !== undefined || update.fields !== undefined) {
+      return buildCubeFromData(data, fields);
+    }
+    return cube;
+  }
+  return update.cube ?? cube;
+}
+
+/**
+ * Overlay field tersimpan ke definisi opsi `fields` di konstruktor. Tanpa
+ * definisi `fields` (mode cube) atau payload lama tanpa `fields`, opsi
+ * dikembalikan apa adanya.
+ */
+export function restoreFieldsOptions<T>(
+  options: PivotGridViewOptions<T>,
+  restored: StoredPivotState | null,
+): PivotGridViewOptions<T> {
+  if (options.fields === undefined || restored?.fields === undefined) {
+    return options;
+  }
+  return {
+    ...options,
+    fields: applyPivotStateFields(
+      options.fields,
+      options.fields,
+      restored.fields,
     ),
   };
 }

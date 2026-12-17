@@ -202,20 +202,13 @@ function parseFields(value: unknown): readonly StoredPivotFieldState[] | null {
  * ada/terlalu besar, JSON rusak, versi berbeda, atau bentuknya salah. Payload
  * lama tanpa `fields` tetap diterima; `fields: []` juga sah.
  */
-export function parsePivotState(raw: string | null): StoredPivotState | null {
-  if (raw === null || raw.length > MAX_STORED_STATE_LENGTH) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!isRecord(parsed)) return null;
-  if (parsed['version'] !== PIVOT_STATE_VERSION) return null;
-  const expandedRows = parsePaths(parsed['expandedRows']);
-  const expandedColumns = parsePaths(parsed['expandedColumns']);
+function parseStateObject(value: unknown): StoredPivotState | null {
+  if (!isRecord(value)) return null;
+  if (value['version'] !== PIVOT_STATE_VERSION) return null;
+  const expandedRows = parsePaths(value['expandedRows']);
+  const expandedColumns = parsePaths(value['expandedColumns']);
   if (expandedRows === null || expandedColumns === null) return null;
-  const rawFields = parsed['fields'];
+  const rawFields = value['fields'];
   if (rawFields === undefined) {
     return { version: PIVOT_STATE_VERSION, expandedRows, expandedColumns };
   }
@@ -227,6 +220,29 @@ export function parsePivotState(raw: string | null): StoredPivotState | null {
     expandedRows,
     expandedColumns,
   };
+}
+
+export function parsePivotState(raw: string | null): StoredPivotState | null {
+  if (raw === null || raw.length > MAX_STORED_STATE_LENGTH) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  return parseStateObject(parsed);
+}
+
+/**
+ * Validasi nilai `PivotState` runtime untuk `state(next)` renderer. Berbeda
+ * dengan `parsePivotState`, properti `fields` WAJIB ada (bentuk `PivotState`
+ * publik selalu membawanya) dan `version` harus 1. Aturan validasi field dan
+ * path sama persis dengan payload tersimpan; nilai invalid menghasilkan `null`
+ * sehingga pemanggil dapat menolak seluruh state tanpa mengubah apa pun.
+ */
+export function parsePivotStateInput(value: unknown): StoredPivotState | null {
+  if (!isRecord(value) || value['fields'] === undefined) return null;
+  return parseStateObject(value);
 }
 
 function serializeStoredField(
@@ -324,6 +340,20 @@ export function applyStoredFields<T>(
     fields: definitions.map((definition) => ({ ...definition })),
     dropped: [...new Set([...dropped, ...applied])],
   };
+}
+
+/**
+ * Field aktif hasil overlay state tersimpan ke definisi dasar. Tanpa definisi
+ * (mode cube murni tanpa opsi `fields`) state fields diabaikan dan field aktif
+ * saat ini dipertahankan.
+ */
+export function applyPivotStateFields<T>(
+  definitions: readonly PivotField<T>[] | undefined,
+  current: readonly PivotField<T>[] | undefined,
+  stored: readonly StoredPivotFieldState[] | undefined,
+): readonly PivotField<T>[] | undefined {
+  if (definitions === undefined) return current;
+  return applyStoredFields(definitions, stored).fields;
 }
 
 function overlayStoredField<T>(

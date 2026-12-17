@@ -3,6 +3,7 @@ import { createElement } from '@simpleuijs/core';
 import type {
   PivotExpandEvent,
   PivotField,
+  PivotState,
   PivotStateStoringOptions,
 } from '../api/types.js';
 import type { PivotCube } from '../data/cube.js';
@@ -14,13 +15,18 @@ import {
   type PivotRenderContext,
 } from './pivot-grid-render.js';
 import {
-  collectPivotGroups,
+  allExpandedExpansion,
+  buildPivotViewState,
+  captureCellAnchor,
+  collapsedExpansion,
   createExpandEvent,
   createExpansionState,
   isExpanded,
   parsePivotPath,
   pivotPathKey,
+  pruneExpansionState,
   resolveGroupPath,
+  setGroupExpanded,
   toggleExpansion,
   type PivotCellAnchor,
   type PivotExpansionAxis,
@@ -29,20 +35,17 @@ import {
 } from './pivot-grid-expand.js';
 import {
   createExpansionPersistence,
-  PIVOT_STATE_VERSION,
   type PivotExpansionPersistence,
 } from './pivot-grid-state.js';
 import {
-  applyStoredFields,
-  pruneExpandedPaths,
-  toStoredPivotFields,
-  type StoredPivotState,
+  applyPivotStateFields,
+  parsePivotStateInput,
 } from './pivot-grid-state-format.js';
 import {
   createPivotGridA11y,
   createPivotGridKeyboard,
+  keepActiveCellVisible,
   nextPivotGridInstanceId,
-  resolveScrollTarget,
   type PivotActiveCell,
   type PivotGridA11y,
   type PivotGridKeyboard,
@@ -50,10 +53,12 @@ import {
   type PivotScrollTarget,
 } from './pivot-grid-keyboard.js';
 import {
-  buildCubeFromData,
   changesLayoutData,
   mergeOptions,
+  rebuildForFields,
   resolveCube,
+  restoreFieldsOptions,
+  syncCubeForUpdate,
 } from './pivot-grid-options.js';
 import {
   createPivotGridChooser,
@@ -188,6 +193,34 @@ import {
  * - Setelah layout terbentuk, path ekspansi yang bukan grup valid di layout
  *   baru dibuang lewat `pruneExpandedPaths` (mis. grup hilang setelah fields
  *   berubah) sehingga state tersimpan bersih.
+ *
+ * API state + ekspansi imperatif (langkah 1, belum diekspor publik):
+ * - `getState()` dan payload persistensi memakai sumber yang sama
+ *   (`buildPivotViewState`): fields mutable aktif dalam urutan aktif + path
+ *   grup terbuka yang dimaterialisasi. Pasca-`destroy()` mengembalikan snapshot
+ *   terakhir.
+ * - `state(next)` memvalidasi bentuk state dengan aturan yang sama seperti
+ *   payload tersimpan (versi 1, fields wajib, path string[][], batas field/
+ *   filter). State invalid ditolak dengan melempar `Error` dan tidak mengubah
+ *   state, DOM, maupun persistensi. Fields di-overlay ke definisi dasar dari
+ *   opsi `fields` (diperbarui oleh `update({ fields })` eksplisit): id asing
+ *   dibuang, definisi yang belum disebut ditambahkan di akhir, validasi model
+ *   memakai fallback aman `applyStoredFields`. Mode data membangun ulang cube
+ *   + layout dari `data`; mode cube tanpa `data` mengubah model fields saja,
+ *   cube pemanggil tidak berubah (PV-016). Path ekspansi invalid dipangkas
+ *   setelah render.
+ * - `resetState()` kembali ke definisi `fields` dasar + ekspansi awal dari
+ *   `expandAll`/`layoutOptions` (tanpa state tersimpan), rebuild mode data,
+ *   render, dan menjadwalkan persistensi.
+ * - `expandAll()`/`collapseAll()` membuka/menutup SEMUA grup expandable kedua
+ *   poros. `expandRow`/`collapseRow`/`expandColumn`/`collapseColumn` menambah/
+ *   menghapus satu path grup; path yang bukan grup expandable (leaf, subtotal,
+ *   grand total, tak dikenal) atau sudah sesuai adalah no-op tanpa render/
+ *   persist/event.
+ * - Method imperatif TIDAK menembakkan `PivotExpandEvent` (tidak ada cancel);
+ *   hanya toggle UI (klik/keyboard) yang menembakkan satu event dan tetap
+ *   mendukung `cancel()`. Semua method state/ekspansi aman dipanggil setelah
+ *   `destroy()` (no-op) dan pada grid kosong.
  *
  * Aturan degradasi WAJIB (kompatibilitas bagian 1):
  * - Ukuran viewport diambil dari opsi `viewportHeight`/`viewportWidth`; bila
@@ -375,6 +408,43 @@ export interface PivotGridView<T = unknown> {
   readonly element: HTMLElement;
   update(options?: PivotGridViewUpdateOptions<T>): void;
   destroy(): void;
+  /**
+   * State konsisten saat ini: fields mutable aktif dalam urutan aktif
+   * (`id`, `area`, `sortOrder?`, `filterValues?`, `visible?`) + path grup
+   * terbuka kedua poros. Bentuknya sama persis dengan payload persistensi.
+   * Setelah `destroy()` mengembalikan snapshot state terakhir.
+   */
+  getState(): PivotState;
+  /**
+   * Terapkan state lengkap (fields + ekspansi). Fields di-overlay ke definisi
+   * `fields` opsi dengan aturan restore persistensi (id tak dikenal dibuang,
+   * definisi yang belum disebut ditambahkan di akhir, validasi model dengan
+   * fallback aman). `state` yang bentuknya invalid ditolak dengan melempar
+   * `Error` dan tidak mengubah apa pun. Di mode data, cube + layout dibangun
+   * ulang dari `data`; di mode cube tanpa `data`, cube pemanggil tidak
+   * berubah (sama seperti restore PV-016). Method ini tidak menembakkan event
+   * ekspansi.
+   */
+  state(next: PivotState): void;
+  /**
+   * Kembalikan ke definisi `fields` awal + ekspansi awal dari
+   * `expandAll`/`layoutOptions` (tanpa state tersimpan). Mode data membangun
+   * ulang cube/layout; persistensi dijadwalkan dengan payload baru. No-op
+   * setelah `destroy()`.
+   */
+  resetState(): void;
+  /** Buka semua grup expandable kedua poros; tidak menembakkan event. */
+  expandAll(): void;
+  /** Tutup semua grup expandable kedua poros; tidak menembakkan event. */
+  collapseAll(): void;
+  /** Buka satu grup baris; path non-grup (leaf/tak dikenal) no-op aman. */
+  expandRow(path: readonly string[]): void;
+  /** Tutup satu grup baris; path non-grup (leaf/tak dikenal) no-op aman. */
+  collapseRow(path: readonly string[]): void;
+  /** Buka satu grup kolom; path non-grup (leaf/tak dikenal) no-op aman. */
+  expandColumn(path: readonly string[]): void;
+  /** Tutup satu grup kolom; path non-grup (leaf/tak dikenal) no-op aman. */
+  collapseColumn(path: readonly string[]): void;
 }
 
 class PivotGridViewImpl<T> implements PivotGridView<T> {
@@ -409,6 +479,15 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   #columnGroups: PivotGroupIndex | null = null;
   /** Pegangan persistensi state ekspansi; `null` = tidak aktif. */
   #persistence: PivotExpansionPersistence | null;
+  /**
+   * Definisi field dasar (metadata + state awal) dari opsi `fields`; sumber
+   * overlay untuk `state(next)`, `resetState()`, dan restore. Overlay chooser
+   * / state tidak pernah mengubah definisi ini. Diperbarui bila `update()`
+   * memberi `fields` eksplisit.
+   */
+  #fieldDefinitions: readonly PivotField<T>[] | undefined;
+  /** Snapshot state terakhir untuk `getState()` setelah `destroy()`. */
+  #destroyedState: PivotState | null = null;
 
   constructor(options: PivotGridViewOptions<T>) {
     // Persistensi dibuat + dipulihkan SEBELUM cube/layout dibangun. Overlay
@@ -418,7 +497,9 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // `layoutOptions` tetap menang (lihat createExpansionState).
     this.#persistence = createExpansionPersistence(options.stateStoring);
     const restored = this.#persistence?.restore() ?? null;
-    this.#options = applyRestoredFields(options, restored);
+    this.#fieldDefinitions =
+      options.fields === undefined ? undefined : [...options.fields];
+    this.#options = restoreFieldsOptions(options, restored);
     const cube = resolveCube(this.#options);
     if (cube === undefined) {
       throw new Error(
@@ -474,7 +555,12 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   update(options?: PivotGridViewUpdateOptions<T>): void {
     if (this.#destroyed) return;
     this.#options = mergeOptions(this.#options, options);
-    this.#syncCubeForUpdate(options);
+    if (options?.fields !== undefined) {
+      // `update({ fields })` menetapkan definisi baru; state()/resetState()
+      // berikutnya meng-overlay ke definisi terbaru ini.
+      this.#fieldDefinitions = [...(this.#options.fields ?? [])];
+    }
+    this.#cube = syncCubeForUpdate(this.#options, this.#cube, options);
     // Opsi `stateStoring` baru mengganti backend. State tertunda ditulis ke
     // backend lama lebih dulu (tidak ada penulisan yang hilang), lalu pegangan
     // baru dipakai; state di memori tidak di-restore ulang agar update ini
@@ -515,9 +601,74 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     if (resetExpansion) this.#persist();
   }
 
+  getState(): PivotState {
+    return this.#destroyedState ?? this.#buildState();
+  }
+
+  state(next: PivotState): void {
+    if (this.#destroyed) return;
+    const parsed = parsePivotStateInput(next);
+    if (parsed === null) {
+      throw new Error('PivotState tidak valid: state tidak diubah.');
+    }
+    this.#commitState(
+      applyPivotStateFields(
+        this.#fieldDefinitions,
+        this.#options.fields,
+        parsed.fields,
+      ),
+      createExpansionState({
+        expandedRows: parsed.expandedRows,
+        expandedColumns: parsed.expandedColumns,
+      }),
+    );
+  }
+
+  resetState(): void {
+    if (this.#destroyed) return;
+    this.#commitState(
+      applyPivotStateFields(
+        this.#fieldDefinitions,
+        this.#options.fields,
+        undefined,
+      ),
+      createExpansionState(
+        this.#options.layoutOptions,
+        this.#options.expandAll,
+      ),
+    );
+  }
+
+  expandAll(): void {
+    this.#changeExpansion(allExpandedExpansion());
+  }
+
+  collapseAll(): void {
+    this.#changeExpansion(collapsedExpansion());
+  }
+
+  expandRow(path: readonly string[]): void {
+    this.#changePathExpansion('row', path, true);
+  }
+
+  collapseRow(path: readonly string[]): void {
+    this.#changePathExpansion('row', path, false);
+  }
+
+  expandColumn(path: readonly string[]): void {
+    this.#changePathExpansion('column', path, true);
+  }
+
+  collapseColumn(path: readonly string[]): void {
+    this.#changePathExpansion('column', path, false);
+  }
+
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    // Snapshot sebelum indeks layout dilepas: getState() pasca-destroy tetap
+    // mengembalikan state terakhir yang konsisten, tanpa melempar.
+    this.#destroyedState = this.#buildState();
     // Flush state ekspansi yang masih tertunda (debounce) sebelum pegangan
     // persistensi dilepas, supaya toggle terakhir tidak hilang.
     this.#persistence?.dispose();
@@ -613,7 +764,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#active = result.activeCell;
     // Layout baru bisa kehilangan grup (mis. fields berubah); buang path
     // ekspansi yang bukan grup valid agar state di memori + tersimpan bersih.
-    this.#pruneExpansion();
+    this.#expansion = pruneExpansionState(this.#expansion, result.layout);
     if (this.#rowWindowed || this.#columnWindowed) {
       this.#ensureScrollSync().attach();
     } else {
@@ -685,7 +836,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     if (groupPath === undefined) return false;
     const expanded = isExpanded(this.#expansion, axis, key);
     const previous = this.#expansion;
-    const anchor = this.#captureAnchor();
+    const anchor = captureCellAnchor(this.#layout, this.#active);
     this.#expansion = toggleExpansion(previous, axis, key, groups);
     const event = createExpandEvent(axis, groupPath, !expanded);
     const handler = expanded
@@ -707,18 +858,16 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   }
 
   /**
-   * Path grup terbuka satu poros untuk disimpan. Poros yang masih `undefined`
-   * (semua grup terbuka) dimaterialisasi dari indeks grup layout terakhir:
-   * format tersimpan butuh daftar path konkret dan tidak boleh memakai baris
-   * hasil flatten yang bergantung pada opsi layout.
+   * State konsisten saat ini; sumber tunggal untuk `getState()` dan payload
+   * persistensi sehingga keduanya tidak mungkin berbeda bentuk.
    */
-  #expandedPaths(axis: PivotExpansionAxis): readonly (readonly string[])[] {
-    const index = axis === 'row' ? this.#rowGroups : this.#columnGroups;
-    const current =
-      axis === 'row' ? this.#expansion.rows : this.#expansion.columns;
-    const paths = current === undefined ? index?.values() : current.values();
-    if (paths === undefined) return [];
-    return [...paths].map((path) => [...path]);
+  #buildState(): PivotState {
+    return buildPivotViewState(
+      this.#options.fields ?? [],
+      this.#expansion,
+      this.#rowGroups,
+      this.#columnGroups,
+    );
   }
 
   /**
@@ -726,66 +875,49 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
    * path ekspansi. Debounce ditangani modul persistensi.
    */
   #persist(): void {
-    const persistence = this.#persistence;
-    if (persistence === null) return;
-    const state: StoredPivotState = {
-      version: PIVOT_STATE_VERSION,
-      fields: toStoredPivotFields(this.#options.fields ?? []),
-      expandedRows: this.#expandedPaths('row'),
-      expandedColumns: this.#expandedPaths('column'),
-    };
-    persistence.schedule(state);
+    this.#persistence?.schedule(this.#buildState());
   }
 
   /**
-   * Buang path ekspansi yang tidak lagi menunjuk grup expandable di layout
-   * terakhir. State poros yang masih `undefined` (semua grup terbuka) tidak
-   * dimaterialisasi; poros dengan himpunan konkret dipangkas memakai
-   * `pruneExpandedPaths` lalu dibangun ulang bila ada yang terbuang.
+   * Terapkan fields + ekspansi lengkap: bangun ulang cube/layout mode data,
+   * render, lalu jadwalkan persistensi.
    */
-  #pruneExpansion(): void {
-    const layout = this.#layout;
-    if (layout === null) return;
-    const pruneAxis = (
-      index: PivotGroupIndex | undefined,
-      validGroups: PivotGroupIndex,
-    ): PivotGroupIndex | undefined => {
-      if (index === undefined) return undefined;
-      const kept = pruneExpandedPaths(
-        [...index.values()],
-        validGroups.values(),
-      );
-      if (kept.length === index.size) return index;
-      return new Map(kept.map((path) => [pivotPathKey(path), path] as const));
-    };
-    const rows = pruneAxis(
-      this.#expansion.rows,
-      collectPivotGroups(layout.rowTree),
-    );
-    const columns = pruneAxis(
-      this.#expansion.columns,
-      collectPivotGroups(layout.columnTree),
-    );
-    if (rows === this.#expansion.rows && columns === this.#expansion.columns) {
-      return;
-    }
-    this.#expansion = { rows, columns };
+  #commitState(
+    fields: readonly PivotField<T>[] | undefined,
+    expansion: PivotExpansionState,
+  ): void {
+    const rebuilt = rebuildForFields(this.#options, this.#cube, fields);
+    this.#options = rebuilt.options;
+    this.#cube = rebuilt.cube;
+    this.#expansion = expansion;
+    this.#render();
+    this.#persist();
   }
 
-  /** Anchor path sel aktif dari layout terakhir; `null` bila belum ada. */
-  #captureAnchor(): PivotCellAnchor | null {
-    const layout = this.#layout;
-    const active = this.#active;
-    if (layout === null || active === null) return null;
-    const row = layout.rows[active.row];
-    const column = layout.columns[active.column];
-    if (row === undefined || column === undefined) return null;
-    return {
-      row: active.row,
-      column: active.column,
-      rowPath: row.path,
-      columnPath: column.path,
-    };
+  /** Ubah state ekspansi langsung (tanpa event) lalu render + persist. */
+  #changeExpansion(expansion: PivotExpansionState): void {
+    if (this.#destroyed) return;
+    this.#expansion = expansion;
+    this.#render();
+    this.#persist();
+  }
+
+  /**
+   * Tambah/hapus satu path grup pada poros. Path non-grup, sudah sesuai, atau
+   * pasca-destroy adalah no-op tanpa render/persist/event.
+   */
+  #changePathExpansion(
+    axis: PivotExpansionAxis,
+    path: readonly string[],
+    expanded: boolean,
+  ): void {
+    const groups = axis === 'row' ? this.#rowGroups : this.#columnGroups;
+    const next = setGroupExpanded(this.#expansion, groups, {
+      axis,
+      path,
+      expanded,
+    });
+    if (next !== null) this.#changeExpansion(next);
   }
 
   /**
@@ -794,33 +926,12 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
    * memicu render tambahan yang tidak perlu.
    */
   #keepActiveVisible(): void {
-    const active = this.#active;
-    const navigation = this.#navigation;
-    if (active === null || navigation === null) return;
-    const target = resolveScrollTarget(navigation, active);
-    const scroller = this.#scrollElement();
-    if (
-      target.top === scroller.scrollTop &&
-      target.left === scroller.scrollLeft
-    )
-      return;
-    this.#commit(active, target);
-  }
-
-  /**
-   * Perbarui cube efektif untuk `update()`: mode data membangun cube baru saat
-   * `data`/`fields` berubah, mode lama mengganti cube hanya lewat opsi `cube`.
-   */
-  #syncCubeForUpdate(options: PivotGridViewUpdateOptions<T> | undefined): void {
-    if (options === undefined) return;
-    const { data, fields } = this.#options;
-    if (data !== undefined && fields !== undefined && fields.length > 0) {
-      if (options.data !== undefined || options.fields !== undefined) {
-        this.#cube = buildCubeFromData(data, fields);
-      }
-      return;
-    }
-    if (options.cube !== undefined) this.#cube = options.cube;
+    keepActiveCellVisible(
+      this.#navigation,
+      this.#active,
+      this.#scrollElement(),
+      (cell, scroll) => this.#commit(cell, scroll),
+    );
   }
 
   /**
@@ -831,11 +942,10 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
    * dipanggil setelah grid berhasil dirender.
    */
   #applyFields(fields: readonly PivotField<T>[]): void {
-    if (this.#destroyed) return;
-    const data = this.#options.data;
-    if (data === undefined) return;
-    this.#cube = buildCubeFromData(data, fields);
-    this.#options = { ...this.#options, fields, layout: undefined };
+    if (this.#destroyed || this.#options.data === undefined) return;
+    const rebuilt = rebuildForFields(this.#options, this.#cube, fields);
+    this.#options = rebuilt.options;
+    this.#cube = rebuilt.cube;
     this.#render();
     // Simpan payload lengkap setelah fields/ekspansi hasil prune stabil; jangan
     // menimpa fields tersimpan dengan daftar kosong.
@@ -858,25 +968,6 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     if (path === null) return;
     this.#toggle(axis, path);
   };
-}
-
-/**
- * Overlay field tersimpan ke definisi opsi `fields` di konstruktor. Definisi
- * opsi tetap sumber metadata (dataField, caption, format, dst.); storage hanya
- * menimpa state mutable untuk id yang dikenal. Tanpa definisi `fields`, state
- * tersimpan tidak dapat di-overlay (mode cube) dan opsi dikembalikan apa
- * adanya. Payload lama tanpa `fields` tidak mengubah apa pun.
- */
-function applyRestoredFields<T>(
-  options: PivotGridViewOptions<T>,
-  restored: StoredPivotState | null,
-): PivotGridViewOptions<T> {
-  const definitions = options.fields;
-  if (definitions === undefined || restored?.fields === undefined) {
-    return options;
-  }
-  const { fields } = applyStoredFields(definitions, restored.fields);
-  return { ...options, fields };
 }
 
 /** Buat renderer PivotGrid dan pasang root grid ke `container`. */

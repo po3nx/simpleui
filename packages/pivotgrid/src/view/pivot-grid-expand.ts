@@ -1,6 +1,15 @@
-import type { PivotExpandEvent } from '../api/types.js';
-import type { PivotLayoutNode, PivotLayoutOptions } from '../model/layout.js';
+import type { PivotExpandEvent, PivotField, PivotState } from '../api/types.js';
+import type {
+  PivotLayout,
+  PivotLayoutNode,
+  PivotLayoutOptions,
+} from '../model/layout.js';
 
+import {
+  PIVOT_STATE_VERSION,
+  pruneExpandedPaths,
+  toStoredPivotFields,
+} from './pivot-grid-state-format.js';
 import type { PivotStoredExpansion } from './pivot-grid-state.js';
 
 /**
@@ -289,4 +298,122 @@ export function closestEntryIndex(
     if (index >= 0) return index;
   }
   return Math.min(Math.max(fallback, 0), entries.length - 1);
+}
+
+/** State semua grup terbuka kedua poros (representasi `undefined`). */
+export function allExpandedExpansion(): PivotExpansionState {
+  return { rows: undefined, columns: undefined };
+}
+
+/** State semua grup tertutup kedua poros (himpunan kosong konkret). */
+export function collapsedExpansion(): PivotExpansionState {
+  return {
+    rows: new Map<string, readonly string[]>(),
+    columns: new Map<string, readonly string[]>(),
+  };
+}
+
+/** Path grup terbuka satu poros untuk state publik/persistensi. */
+export function expandedGroupPaths(
+  state: PivotExpansionState,
+  axis: PivotExpansionAxis,
+  index: PivotGroupIndex | null,
+): readonly (readonly string[])[] {
+  const current = axis === 'row' ? state.rows : state.columns;
+  const paths = current === undefined ? index?.values() : current.values();
+  if (paths === undefined) return [];
+  return [...paths].map((path) => [...path]);
+}
+
+/** Permintaan ubah satu path grup pada poros tertentu. */
+export interface PivotGroupExpansionRequest {
+  readonly axis: PivotExpansionAxis;
+  readonly path: readonly string[];
+  readonly expanded: boolean;
+}
+
+/**
+ * State ekspansi setelah menambah/menghapus satu path grup; `null` bila
+ * path bukan grup expandable atau state sudah sesuai (no-op).
+ */
+export function setGroupExpanded(
+  state: PivotExpansionState,
+  groups: PivotGroupIndex | null,
+  request: PivotGroupExpansionRequest,
+): PivotExpansionState | null {
+  if (groups === null) return null;
+  const { axis, path, expanded } = request;
+  const key = pivotPathKey(path);
+  const groupPath = groups.get(key);
+  if (groupPath === undefined) return null;
+  if (isExpanded(state, axis, key) === expanded) return null;
+  const current = axis === 'row' ? state.rows : state.columns;
+  const next = new Map(current ?? groups);
+  if (expanded) next.set(key, groupPath);
+  else next.delete(key);
+  return axis === 'row'
+    ? { ...state, rows: next }
+    : { ...state, columns: next };
+}
+
+/** Buang path ekspansi yang tidak lagi menunjuk grup di layout terakhir. */
+export function pruneExpansionState(
+  state: PivotExpansionState,
+  layout: PivotLayout,
+): PivotExpansionState {
+  const pruneAxis = (
+    index: PivotGroupIndex | undefined,
+    validGroups: PivotGroupIndex,
+  ): PivotGroupIndex | undefined => {
+    if (index === undefined) return undefined;
+    const kept = pruneExpandedPaths([...index.values()], validGroups.values());
+    if (kept.length === index.size) return index;
+    return new Map(kept.map((path) => [pivotPathKey(path), path] as const));
+  };
+  const rows = pruneAxis(state.rows, collectPivotGroups(layout.rowTree));
+  const columns = pruneAxis(
+    state.columns,
+    collectPivotGroups(layout.columnTree),
+  );
+  if (rows === state.rows && columns === state.columns) return state;
+  return { rows, columns };
+}
+
+/**
+ * Anchor path sel aktif dari layout terakhir; `null` bila layout/sel belum ada
+ * atau indeks sel di luar layout.
+ */
+export function captureCellAnchor(
+  layout: PivotLayout | null,
+  active: { readonly row: number; readonly column: number } | null,
+): PivotCellAnchor | null {
+  if (layout === null || active === null) return null;
+  const row = layout.rows[active.row];
+  const column = layout.columns[active.column];
+  if (row === undefined || column === undefined) return null;
+  return {
+    row: active.row,
+    column: active.column,
+    rowPath: row.path,
+    columnPath: column.path,
+  };
+}
+
+/**
+ * State publik/persistensi dari fields aktif + state ekspansi + indeks grup
+ * layout terakhir. Poros yang masih `undefined` (semua terbuka) dimaterialisasi
+ * menjadi daftar path konkret.
+ */
+export function buildPivotViewState<T>(
+  fields: readonly PivotField<T>[],
+  state: PivotExpansionState,
+  rowGroups: PivotGroupIndex | null,
+  columnGroups: PivotGroupIndex | null,
+): PivotState {
+  return {
+    version: PIVOT_STATE_VERSION,
+    fields: toStoredPivotFields(fields),
+    expandedRows: expandedGroupPaths(state, 'row', rowGroups),
+    expandedColumns: expandedGroupPaths(state, 'column', columnGroups),
+  };
 }

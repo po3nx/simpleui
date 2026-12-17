@@ -335,6 +335,40 @@ export function resolveScrollTarget(
   };
 }
 
+/**
+ * Target scroll agar sel aktif terlihat; `null` bila scrollport sudah berada
+ * di posisi itu (dihindari agar tidak memicu render tambahan).
+ */
+export function resolveVisibleScrollTarget(
+  geometry: PivotGridNavigationGeometry,
+  cell: PivotActiveCell,
+  scroller: HTMLElement,
+): PivotScrollTarget | null {
+  const target = resolveScrollTarget(geometry, cell);
+  if (
+    target.top === scroller.scrollTop &&
+    target.left === scroller.scrollLeft
+  ) {
+    return null;
+  }
+  return target;
+}
+
+/**
+ * Jaga sel aktif terlihat: geser scroll lewat `commit` hanya bila target benar-
+ * benar berbeda dari posisi scrollport saat ini.
+ */
+export function keepActiveCellVisible(
+  geometry: PivotGridNavigationGeometry | null,
+  cell: PivotActiveCell | null,
+  scroller: HTMLElement,
+  commit: (cell: PivotActiveCell, scroll: PivotScrollTarget) => void,
+): void {
+  if (cell === null || geometry === null) return;
+  const target = resolveVisibleScrollTarget(geometry, cell, scroller);
+  if (target !== null) commit(cell, target);
+}
+
 /** Tombol yang ditangani renderer (Enter/Space = toggle ekspansi PV-011). */
 export function isNavigationKey(key: string): boolean {
   switch (key) {
