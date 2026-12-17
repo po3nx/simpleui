@@ -15,11 +15,13 @@ import {
  * terhadap opsi layout) tetap di `pivot-grid-expand.ts`; lifecycle renderer
  * tetap di `pivot-grid-view.ts`.
  *
- * Format serialisasi (PV-016 bagian 1, rincian di `pivot-grid-state-format.ts`):
+ * Format serialisasi (PV-016 bagian 1 + 2, rincian di
+ * `pivot-grid-state-format.ts`):
  * - Satu nilai JSON per `storageKey`, berbentuk
  *   `{ version: 1, fields: StoredPivotFieldState[], expandedRows, expandedColumns }`.
- *   Renderer belum menyimpan state fields; penulisan selalu memakai bentuk baru
- *   dengan `fields: []`, dan payload lama tanpa `fields` tetap terbaca.
+ *   Renderer PV-016 bagian 2 selalu menulis fields aktif (state field yang
+ *   boleh dipersistenkan, bukan `[]`), dan payload lama tanpa `fields` tetap
+ *   terbaca sebagai "tidak ada overlay field".
  * - Yang disimpan adalah PATH GRUP, bukan baris hasil flatten layout. Baris
  *   hasil flatten bergantung pada data dan opsi (`showSubtotals`,
  *   `showGrandTotals`, dst.), sehingga tidak boleh menjadi kontrak persisten.
@@ -53,7 +55,9 @@ export const DEFAULT_PIVOT_STATE_SAVING_TIMEOUT = 150;
 
 /**
  * Bentuk state ekspansi yang disimpan. Subset `PivotState` tanpa `fields`
- * (renderer belum memiliki state field) dan tanpa baris hasil flatten.
+ * (dipakai `createExpansionState` untuk membaca poros ekspansi saja) dan tanpa
+ * baris hasil flatten. Payload lengkap yang ditulis renderer memakai
+ * `StoredPivotState` dari `pivot-grid-state-format.ts`.
  */
 export type PivotStoredExpansion = Pick<
   PivotState,

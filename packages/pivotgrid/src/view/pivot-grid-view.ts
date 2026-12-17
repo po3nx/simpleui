@@ -14,6 +14,7 @@ import {
   type PivotRenderContext,
 } from './pivot-grid-render.js';
 import {
+  collectPivotGroups,
   createExpandEvent,
   createExpansionState,
   isExpanded,
@@ -30,8 +31,13 @@ import {
   createExpansionPersistence,
   PIVOT_STATE_VERSION,
   type PivotExpansionPersistence,
-  type PivotStoredExpansion,
 } from './pivot-grid-state.js';
+import {
+  applyStoredFields,
+  pruneExpandedPaths,
+  toStoredPivotFields,
+  type StoredPivotState,
+} from './pivot-grid-state-format.js';
 import {
   createPivotGridA11y,
   createPivotGridKeyboard,
@@ -151,15 +157,37 @@ import {
  *   eksplisit tidak pernah ditimpa; poros yang tidak eksplisit memakai state
  *   tersimpan; `expandAll` hanya fallback saat tidak ada state tersimpan.
  * - Format tersimpan `{ version: 1, fields, expandedRows, expandedColumns }`
- *   berisi path grup (bukan baris flatten); `fields` belum diisi renderer
- *   (selalu `[]`) sampai integrasi PV-016 bagian 2. Backend `localStorage`/
+ *   berisi state field aktif (id, area, urutan, sortOrder, filterValues,
+ *   visible) + path grup (bukan baris flatten). Setiap penulisan selalu
+ *   menyertakan fields aktif, bukan `[]`. Backend `localStorage`/
  *   `sessionStorage`/`memory`; kegagalan baca/tulis (JSON rusak, versi beda,
  *   bentuk salah, kuota, security error) diabaikan tanpa throw dan jatuh ke
- *   state default. Payload lama tanpa `fields` tetap dibaca.
- * - Penulisan setelah toggle memakai debounce `savingTimeout` (default
- *   150 ms) dan di-flush oleh `destroy()` supaya tidak ada state hilang.
+ *   state default. Payload lama tanpa `fields` tetap dibaca; definisi field
+ *   dari opsi lalu dipakai apa adanya.
+ * - Penulisan setelah toggle, perubahan field chooser, dan `update()` yang
+ *   mereset layout memakai debounce `savingTimeout` (default 150 ms) dan
+ *   di-flush oleh `destroy()` supaya tidak ada state hilang.
  *   `update({ stateStoring })` mengganti backend: state tertunda ditulis ke
  *   backend lama lebih dulu, lalu pegangan baru dipakai untuk toggle berikut.
+ *
+ * Persistensi field (PV-016 bagian 2, rincian di `pivot-grid-state-format.ts`):
+ * - Restore field berjalan di konstruktor SEBELUM cube/layout dibangun:
+ *   `applyStoredFields(definitions, restored.fields)` meng-overlay state
+ *   mutable (area/urutan/sortOrder/filterValues/visible) ke definisi opsi
+ *   `fields`; metadata definisi tidak pernah ditimpa. Dengan demikian cube
+ *   mode data dan render pertama sudah memakai fields hasil overlay.
+ * - Presedensi: opsi `fields` adalah definisi + state awal; storage (bila
+ *   `stateStoring.enabled`) menimpa state mutable untuk id yang dikenal. Tidak
+ *   ada opt-out per field; matikan persistensi lewat `stateStoring.enabled:
+ *   false`. Id tersimpan yang tidak ada di definisi dibuang tanpa error dan
+ *   field definisi baru muncul di akhir sesuai urutan definisi.
+ * - Mode cube tanpa `data`: overlay field tetap diterapkan ke model fields
+ *   (dan ikut tersimpan), tetapi cube yang diberikan pemanggil tidak dibangun
+ *   ulang — pemanggil harus memberi cube baru lewat `update({ cube })` bila
+ *   menginginkan bentuk cube mengikuti field.
+ * - Setelah layout terbentuk, path ekspansi yang bukan grup valid di layout
+ *   baru dibuang lewat `pruneExpandedPaths` (mis. grup hilang setelah fields
+ *   berubah) sehingga state tersimpan bersih.
  *
  * Aturan degradasi WAJIB (kompatibilitas bagian 1):
  * - Ukuran viewport diambil dari opsi `viewportHeight`/`viewportWidth`; bila
@@ -232,8 +260,8 @@ export interface PivotGridViewOptions<T = unknown> {
   readonly fields?: readonly PivotField<T>[] | undefined;
   /**
    * Konfigurasi field chooser (bentuk sama dengan `PivotGridOptions` bagian
-   * publik). Hanya `enabled: true` yang mengaktifkan tombol pembuka; bagian
-   * lain milik persistensi fields (PV-016) belum ditangani renderer.
+   * publik). Hanya `enabled: true` yang mengaktifkan tombol pembuka; state
+   * field dipersistenkan lewat `stateStoring` (PV-016 bagian 2).
    */
   readonly fieldChooser?: { readonly enabled: boolean } | undefined;
   /**
@@ -255,10 +283,15 @@ export interface PivotGridViewOptions<T = unknown> {
    */
   readonly expandAll?: boolean | undefined;
   /**
-   * Persistensi state ekspansi (PV-011 bagian 2). Persistensi hanya aktif bila
-   * `enabled` true; `storageKey` default `simpleui-pivot-expanded`, `type`
-   * default `localStorage`, dan `savingTimeout` default 150 ms. Kegagalan
-   * storage mematikan persistensi tanpa mengganggu toggle.
+   * Persistensi state ekspansi + field (PV-011 bagian 2, PV-016 bagian 2).
+   * Persistensi hanya aktif bila `enabled` true; `storageKey` default
+   * `simpleui-pivot-expanded`, `type` default `localStorage`, dan
+   * `savingTimeout` default 150 ms. Kegagalan storage mematikan persistensi
+   * tanpa mengganggu toggle. Bila aktif, state field tersimpan meng-overlay
+   * area/urutan/sortOrder/filterValues/visible dari opsi `fields` untuk id yang
+   * dikenal sebelum cube/layout pertama dibangun; tidak ada opt-out per field,
+   * matikan lewat `enabled: false`. Mode cube tanpa `data` tetap meng-overlay
+   * model fields tetapi tidak membangun ulang cube pemanggil.
    */
   readonly stateStoring?: PivotStateStoringOptions | undefined;
   /** Handler grup baris/kolom yang baru dibuka (PV-011). */
@@ -378,22 +411,25 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   #persistence: PivotExpansionPersistence | null;
 
   constructor(options: PivotGridViewOptions<T>) {
-    this.#options = options;
-    const cube = resolveCube(options);
+    // Persistensi dibuat + dipulihkan SEBELUM cube/layout dibangun. Overlay
+    // field tersimpan diterapkan ke definisi `fields` lebih dulu sehingga cube
+    // mode data dan render pertama sudah memakai state tersimpan (PV-016
+    // bagian 2). `expandAll` hanya fallback, dan daftar eksplisit di
+    // `layoutOptions` tetap menang (lihat createExpansionState).
+    this.#persistence = createExpansionPersistence(options.stateStoring);
+    const restored = this.#persistence?.restore() ?? null;
+    this.#options = applyRestoredFields(options, restored);
+    const cube = resolveCube(this.#options);
     if (cube === undefined) {
       throw new Error(
         'PivotGridView membutuhkan opsi `cube` atau `data` + `fields`.',
       );
     }
     this.#cube = cube;
-    // Persistensi dibuat dan dipulihkan SEBELUM render pertama supaya grid
-    // langsung tampil dengan state tersimpan. `expandAll` hanya fallback, dan
-    // daftar eksplisit di `layoutOptions` tetap menang (lihat createExpansionState).
-    this.#persistence = createExpansionPersistence(options.stateStoring);
     this.#expansion = createExpansionState(
-      options.layoutOptions,
-      options.expandAll,
-      this.#persistence?.restore() ?? null,
+      this.#options.layoutOptions,
+      this.#options.expandAll,
+      restored,
     );
     this.#instanceId = nextPivotGridInstanceId();
     this.element = createElement('div', { className: 'sui-pivot__grid' });
@@ -575,6 +611,9 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     // Render menjepit sel aktif ke batas grid baru (layout bisa menyusut lewat
     // `update()`), jadi simpan nilai efektifnya.
     this.#active = result.activeCell;
+    // Layout baru bisa kehilangan grup (mis. fields berubah); buang path
+    // ekspansi yang bukan grup valid agar state di memori + tersimpan bersih.
+    this.#pruneExpansion();
     if (this.#rowWindowed || this.#columnWindowed) {
       this.#ensureScrollSync().attach();
     } else {
@@ -682,16 +721,55 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     return [...paths].map((path) => [...path]);
   }
 
-  /** Jadwalkan penulisan state ekspansi (debounce ditangani modul persistensi). */
+  /**
+   * Jadwalkan penulisan payload lengkap: fields aktif (selalu, bukan `[]`) +
+   * path ekspansi. Debounce ditangani modul persistensi.
+   */
   #persist(): void {
     const persistence = this.#persistence;
     if (persistence === null) return;
-    const state: PivotStoredExpansion = {
+    const state: StoredPivotState = {
       version: PIVOT_STATE_VERSION,
+      fields: toStoredPivotFields(this.#options.fields ?? []),
       expandedRows: this.#expandedPaths('row'),
       expandedColumns: this.#expandedPaths('column'),
     };
     persistence.schedule(state);
+  }
+
+  /**
+   * Buang path ekspansi yang tidak lagi menunjuk grup expandable di layout
+   * terakhir. State poros yang masih `undefined` (semua grup terbuka) tidak
+   * dimaterialisasi; poros dengan himpunan konkret dipangkas memakai
+   * `pruneExpandedPaths` lalu dibangun ulang bila ada yang terbuang.
+   */
+  #pruneExpansion(): void {
+    const layout = this.#layout;
+    if (layout === null) return;
+    const pruneAxis = (
+      index: PivotGroupIndex | undefined,
+      validGroups: PivotGroupIndex,
+    ): PivotGroupIndex | undefined => {
+      if (index === undefined) return undefined;
+      const kept = pruneExpandedPaths(
+        [...index.values()],
+        validGroups.values(),
+      );
+      if (kept.length === index.size) return index;
+      return new Map(kept.map((path) => [pivotPathKey(path), path] as const));
+    };
+    const rows = pruneAxis(
+      this.#expansion.rows,
+      collectPivotGroups(layout.rowTree),
+    );
+    const columns = pruneAxis(
+      this.#expansion.columns,
+      collectPivotGroups(layout.columnTree),
+    );
+    if (rows === this.#expansion.rows && columns === this.#expansion.columns) {
+      return;
+    }
+    this.#expansion = { rows, columns };
   }
 
   /** Anchor path sel aktif dari layout terakhir; `null` bila belum ada. */
@@ -759,6 +837,9 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#cube = buildCubeFromData(data, fields);
     this.#options = { ...this.#options, fields, layout: undefined };
     this.#render();
+    // Simpan payload lengkap setelah fields/ekspansi hasil prune stabil; jangan
+    // menimpa fields tersimpan dengan daftar kosong.
+    this.#persist();
     this.#options.onFieldsChange?.(fields);
   }
 
@@ -777,6 +858,25 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     if (path === null) return;
     this.#toggle(axis, path);
   };
+}
+
+/**
+ * Overlay field tersimpan ke definisi opsi `fields` di konstruktor. Definisi
+ * opsi tetap sumber metadata (dataField, caption, format, dst.); storage hanya
+ * menimpa state mutable untuk id yang dikenal. Tanpa definisi `fields`, state
+ * tersimpan tidak dapat di-overlay (mode cube) dan opsi dikembalikan apa
+ * adanya. Payload lama tanpa `fields` tidak mengubah apa pun.
+ */
+function applyRestoredFields<T>(
+  options: PivotGridViewOptions<T>,
+  restored: StoredPivotState | null,
+): PivotGridViewOptions<T> {
+  const definitions = options.fields;
+  if (definitions === undefined || restored?.fields === undefined) {
+    return options;
+  }
+  const { fields } = applyStoredFields(definitions, restored.fields);
+  return { ...options, fields };
 }
 
 /** Buat renderer PivotGrid dan pasang root grid ke `container`. */

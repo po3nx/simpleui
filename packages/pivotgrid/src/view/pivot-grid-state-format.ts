@@ -257,6 +257,27 @@ export function serializePivotState(state: StoredPivotState): string {
 }
 
 /**
+ * Ambil state mutable field aktif untuk ditulis ke storage. Hanya properti
+ * yang boleh dipersistenkan (`id`, `area`, `sortOrder`, `filterValues`,
+ * `visible`) yang disalin; metadata definisi (`dataField`, `caption`, `format`,
+ * dll.) tidak pernah ikut tersimpan. `filterValues` disalin agar payload
+ * tersimpan tidak berbagi array dengan definisi pemanggil.
+ */
+export function toStoredPivotFields<T>(
+  fields: readonly PivotField<T>[],
+): StoredPivotFieldState[] {
+  return fields.map((field) => ({
+    id: field.id,
+    area: field.area,
+    ...(field.sortOrder !== undefined ? { sortOrder: field.sortOrder } : {}),
+    ...(field.filterValues !== undefined
+      ? { filterValues: [...field.filterValues] }
+      : {}),
+    ...(field.visible !== undefined ? { visible: field.visible } : {}),
+  }));
+}
+
+/**
  * Overlay state mutable field tersimpan ke definisi field aktif.
  *
  * - Hanya id yang ada di `definitions` yang dipakai; id lain masuk `dropped`.
