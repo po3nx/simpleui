@@ -65,7 +65,13 @@ export default [
     limit: '5 kB',
     gzip: true,
 
-    ignore: ['react', 'react-dom', 'react-dom/client', '@simpleuijs/datagrid'],
+    ignore: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      '@simpleuijs/datagrid',
+      '@simpleuijs/pivotgrid',
+    ],
   },
   {
     name: '@simpleuijs/vue',
