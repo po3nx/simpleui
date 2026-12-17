@@ -56,4 +56,14 @@ export {
   type VanillaDataGrid,
   type VanillaDataGridOptions,
 } from './grid.js';
-export { getDataGridInstance, registerJQueryPlugin } from './jquery.js';
+export {
+  createVanillaPivotGrid,
+  type VanillaPivotGrid,
+  type VanillaPivotGridOptions,
+  type VanillaPivotGridPatch,
+} from './pivot-grid.js';
+export {
+  getDataGridInstance,
+  getPivotGridInstance,
+  registerJQueryPlugin,
+} from './jquery.js';

@@ -19,7 +19,7 @@ Versi: **1.3.0**
 | `@simpleuijs/pivotgrid` | 1.3.0 | 70 |
 | `@simpleuijs/react` | 1.3.0 | 7 |
 | `@simpleuijs/testing` | 1.3.0 | 14 |
-| `@simpleuijs/vanilla` | 1.3.0 | 9 |
+| `@simpleuijs/vanilla` | 1.3.0 | 14 |
 | `@simpleuijs/vue` | 1.3.0 | 7 |
 
 ## @simpleuijs/angular
@@ -665,13 +665,15 @@ Versi: **1.3.0**
 
 ## @simpleuijs/vanilla
 
-9 simbol publik.
+14 simbol publik.
 
 ### function
 
 - `createDataGrid`
 - `createVanillaBridge`
+- `createVanillaPivotGrid`
 - `getDataGridInstance`
+- `getPivotGridInstance`
 - `registerJQueryPlugin`
 
 ### interface
@@ -681,6 +683,12 @@ Versi: **1.3.0**
 - `JQueryStaticLike`
 - `VanillaDataGrid`
 - `VanillaDataGridOptions`
+- `VanillaPivotGrid`
+
+### type
+
+- `VanillaPivotGridOptions`
+- `VanillaPivotGridPatch`
 
 ## @simpleuijs/vue
 

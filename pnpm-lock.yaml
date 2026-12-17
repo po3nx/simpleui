@@ -510,6 +510,9 @@ importers:
       '@simpleuijs/datagrid':
         specifier: workspace:*
         version: link:../datagrid
+      '@simpleuijs/pivotgrid':
+        specifier: workspace:*
+        version: link:../pivotgrid
       jquery:
         specifier: '>=3.7 <5'
         version: 4.1.0

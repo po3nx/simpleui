@@ -65,6 +65,8 @@ export default defineConfig({
               'packages/adapter-angular/src/grid.component.ts',
               'packages/adapter-angular/src/pivot-grid.component.ts',
               'packages/adapter-vanilla/src/grid.ts',
+              'packages/adapter-vanilla/src/jquery.ts',
+              'packages/adapter-vanilla/src/pivot-grid.ts',
             ]
           : ['packages/*/src/**/*.ts'],
       exclude: ['**/*.test.ts', '**/*.d.ts', '**/dist/**'],
