@@ -79,7 +79,7 @@ export default [
     limit: '5 kB',
     gzip: true,
 
-    ignore: ['vue', '@simpleuijs/datagrid'],
+    ignore: ['vue', '@simpleuijs/datagrid', '@simpleuijs/pivotgrid'],
   },
   {
     name: '@simpleuijs/angular',
