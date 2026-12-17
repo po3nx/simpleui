@@ -16,7 +16,7 @@ Versi: **1.2.1**
 | `@simpleuijs/core` | 1.2.1 | 151 |
 | `@simpleuijs/datagrid` | 1.2.1 | 273 |
 | `@simpleuijs/icons` | 1.2.1 | 2 |
-| `@simpleuijs/pivotgrid` | 1.2.1 | 69 |
+| `@simpleuijs/pivotgrid` | 1.2.1 | 70 |
 | `@simpleuijs/react` | 1.2.1 | 5 |
 | `@simpleuijs/testing` | 1.2.1 | 14 |
 | `@simpleuijs/vanilla` | 1.2.1 | 9 |
@@ -527,7 +527,7 @@ Versi: **1.2.1**
 
 ## @simpleuijs/pivotgrid
 
-69 simbol publik.
+70 simbol publik.
 
 ### class
 
@@ -552,6 +552,7 @@ Versi: **1.2.1**
 - `computePivotHeaderWindow`
 - `computePivotWindow`
 - `createPivotFieldModel`
+- `createPivotGrid`
 - `encodePivotPath`
 - `filterPivotMembers`
 - `inferPivotDataType`
