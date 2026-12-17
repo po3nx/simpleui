@@ -32,7 +32,8 @@
   },
   "dependencies": {
     "@simpleuijs/core": "workspace:*",
-    "@simpleuijs/datagrid": "workspace:*"
+    "@simpleuijs/datagrid": "workspace:*",
+    "@simpleuijs/pivotgrid": "workspace:*"
   },
   "peerDependencies": {
     "jquery": ">=3.7 <5"

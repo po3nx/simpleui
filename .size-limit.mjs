@@ -102,6 +102,6 @@ export default [
     path: 'packages/adapter-vanilla/dist/index.js',
     limit: '5 kB',
     gzip: true,
-    ignore: ['@simpleuijs/datagrid'],
+    ignore: ['@simpleuijs/datagrid', '@simpleuijs/pivotgrid'],
   },
 ];
