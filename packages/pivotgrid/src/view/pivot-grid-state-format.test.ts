@@ -17,6 +17,7 @@ import {
   PIVOT_STATE_VERSION,
   pruneExpandedPaths,
   serializePivotState,
+  toStoredPivotFields,
   type StoredPivotFieldState,
   type StoredPivotState,
 } from './pivot-grid-state-format.js';
@@ -708,5 +709,64 @@ describe('pivot-grid-state — pembungkus format baru', () => {
     ).toEqual([{ id: 'region', area: 'row' }]);
     expect(parsePivotStoredExpansion(null)).toBeNull();
     expect(parsePivotStoredExpansion('{rusak')).toBeNull();
+  });
+});
+
+describe('toStoredPivotFields — snapshot field aktif PV-016', () => {
+  it('hanya menyalin state mutable dan mempertahankan properti yang ada', () => {
+    const fields: readonly PivotField[] = [
+      {
+        id: 'region',
+        dataField: 'region',
+        caption: 'Region',
+        area: 'row',
+        allowSorting: false,
+        sortOrder: 'desc',
+        filterValues: ['A', 1, true, null],
+        visible: true,
+      },
+      {
+        id: 'year',
+        dataField: 'year',
+        caption: 'Tahun',
+        area: 'column',
+        filterValues: [],
+      },
+      {
+        id: 'amount',
+        dataField: 'amount',
+        caption: 'Nilai',
+        area: 'data',
+        visible: false,
+      },
+    ];
+
+    const stored = toStoredPivotFields(fields);
+    expect(stored).toEqual([
+      {
+        id: 'region',
+        area: 'row',
+        sortOrder: 'desc',
+        filterValues: ['A', 1, true, null],
+        visible: true,
+      },
+      { id: 'year', area: 'column', filterValues: [] },
+      { id: 'amount', area: 'data', visible: false },
+    ]);
+    expect(Object.keys(stored[0] as object)).toEqual([
+      'id',
+      'area',
+      'sortOrder',
+      'filterValues',
+      'visible',
+    ]);
+    // Metadata definisi tidak ikut tersimpan dan array filter tidak dibagi.
+    expect(JSON.stringify(stored)).not.toContain('caption');
+    expect(JSON.stringify(stored)).not.toContain('dataField');
+    expect(stored[0]?.filterValues).not.toBe(fields[0]?.filterValues);
+  });
+
+  it('daftar kosong/tanpa field menghasilkan snapshot kosong', () => {
+    expect(toStoredPivotFields([])).toEqual([]);
   });
 });

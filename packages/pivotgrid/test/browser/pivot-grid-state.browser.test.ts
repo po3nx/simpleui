@@ -263,6 +263,7 @@ describe('PivotGridView — persistensi Web Storage (PV-011 bagian 2)', () => {
   it('localStorage menyimpan format version + path grup, bukan baris flatten', () => {
     const storageKey = uniqueKey('local');
     const first = mount(orderCube(), {
+      fields: ORDER_FIELDS,
       stateStoring: storing('localStorage', storageKey),
     });
     toggleRow(first.view, ['A']);
@@ -270,8 +271,9 @@ describe('PivotGridView — persistensi Web Storage (PV-011 bagian 2)', () => {
 
     const raw = window.localStorage.getItem(storageKey) as string;
     const stored = JSON.parse(raw) as Record<string, unknown>;
-    // Format serialisasi PV-016 bagian 1: versi 1 dengan `fields` (renderer
-    // belum menyimpan state fields, jadi selalu array kosong).
+    // Format serialisasi PV-016 bagian 2: versi 1 dengan `fields` berisi state
+    // field aktif (bukan `[]`); renderer mode cube tetap menyimpan definisi
+    // field yang diberikan pemanggil.
     expect(Object.keys(stored)).toEqual([
       'version',
       'fields',
@@ -279,7 +281,14 @@ describe('PivotGridView — persistensi Web Storage (PV-011 bagian 2)', () => {
       'expandedColumns',
     ]);
     expect(stored['version']).toBe(1);
-    expect(stored['fields']).toEqual([]);
+    expect(stored['fields']).toEqual([
+      { id: 'region', area: 'row' },
+      { id: 'city', area: 'row' },
+      { id: 'store', area: 'row' },
+      { id: 'year', area: 'column' },
+      { id: 'quarter', area: 'column' },
+      { id: 'amount', area: 'data' },
+    ]);
     // Yang disimpan adalah path GRUP (A/X, A/Y, B, B/Z), bukan leaf
     // (S1/S2) maupun baris subtotal hasil flatten.
     expect(stored['expandedRows']).toEqual([
@@ -312,18 +321,28 @@ describe('PivotGridView — persistensi Web Storage (PV-011 bagian 2)', () => {
     );
 
     const { view } = mount(orderCube(), {
+      fields: ORDER_FIELDS,
       stateStoring: storing('localStorage', storageKey),
     });
     expect(rowCount(view)).toBe(5);
     expect(ariaExpanded(view, 'row', ['A'])).toBe('false');
     expect(ariaExpanded(view, 'row', ['B'])).toBe('true');
 
-    // Penulisan berikutnya selalu memakai bentuk baru (dengan fields).
+    // Payload lama tidak membawa overlay fields; definisi dari opsi dipakai
+    // apa adanya dan penulisan berikutnya memakai bentuk baru dengan fields
+    // aktif (bukan `[]`).
     toggleRow(view, ['B']);
     view.destroy();
     const stored = storedJson(storageKey);
     expect(stored['version']).toBe(1);
-    expect(stored['fields']).toEqual([]);
+    expect(stored['fields']).toEqual([
+      { id: 'region', area: 'row' },
+      { id: 'city', area: 'row' },
+      { id: 'store', area: 'row' },
+      { id: 'year', area: 'column' },
+      { id: 'quarter', area: 'column' },
+      { id: 'amount', area: 'data' },
+    ]);
   });
 
   it('sessionStorage menyimpan dan memulihkan state per poros', () => {
