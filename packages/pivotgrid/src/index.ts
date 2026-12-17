@@ -7,7 +7,7 @@
  * Langkah 3: factory publik `createPivotGrid` diekspor; renderer internal dan
  * modul view tetap tidak diekspor.
  */
-export const PIVOTGRID_VERSION = '1.2.1';
+export const PIVOTGRID_VERSION = '1.3.0';
 
 export { createPivotGrid } from './create-pivot-grid.js';
 

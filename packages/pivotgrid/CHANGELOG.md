@@ -1,5 +1,28 @@
 # @simpleuijs/pivotgrid
 
+## 1.3.0
+
+### Minor Changes
+
+- 4500c07: Factory publik `createPivotGrid<T>(options, container?)` kini diekspor dari
+  `@simpleuijs/pivotgrid` dan mengembalikan `PivotGridApi<T>` bertipe. Factory
+  memetakan `PivotGridOptions` (dataSource array, fields, total, ekspansi,
+  field chooser, stateStoring, dan callback `on*`) ke renderer, menolak
+  `dataSource` non-array (`DataStore`/`PivotStore` remote belum didukung) dengan
+  error jelas, dan menyediakan method state/ekspansi/lifecycle. Method
+  `drillDown`, `exportToCsv`, dan `exportToExcel` masih melempar error eksplisit
+  (PV-014/PV-019/PV-020); opsi `rtlEnabled`, `locale`, `cellTemplate`, `export`,
+  dan `onExported` disimpan tanpa efek DOM. Tidak ada perubahan pada
+  `src/api/types.ts`.
+
+### Patch Changes
+
+- 0f6bf35: Renderer internal PivotGrid mendapat langkah 2 ekspor renderer + API publik: `option(name, value?)`, `isDisposed`, `dispose()`, `refresh()`, `repaint()`, `beginUpdate()`/`endUpdate()`, `getDataSource()`, `getFieldArea()`, `getFieldValues()`, serta callback publik `onCellClick`, `onCellPrepared`, `onStateChanged`, dan `onDisposing`. Renderer masih internal (belum diekspor dari `src/index.ts`) dan belum ada perubahan simbol publik.
+- 85bcc15: Renderer internal PivotGrid mendapat API state (`getState`, `state`, `resetState`) dan ekspansi imperatif (`expandAll`, `collapseAll`, `expandRow`, `collapseRow`, `expandColumn`, `collapseColumn`) sebagai langkah 1 ekspor renderer + API publik; renderer belum diekspor dari `src/index.ts` dan belum ada perubahan simbol publik.
+- 7ee1de5: Rilis `1.2.1`: patch PivotGrid yang mencakup PV-012 (penanda visual subtotal/grand total di renderer), PV-013 (field chooser keyboard + drag pointer, dialog modal a11y, integrasi renderer), dan PV-016 (format state versi 1 dengan fields + persistensi fields di renderer). Seluruh perubahan masih bersifat internal/implementasi renderer PivotGrid: tidak ada simbol publik baru yang diekspor, sehingga rilis ini `patch`. Seluruh 11 paket pada fixed group naik bersama ke `1.2.1`. Changeset ini juga menjaga job Changeset tetap hijau karena PR rilis menyentuh `src` (konstanta `VERSION`). Publish dilakukan terpisah lewat tag `v1.2.1`, bukan oleh PR ini.
+- Updated dependencies [7ee1de5]
+  - @simpleuijs/core@1.3.0
+
 ## 1.2.1
 
 ### Patch Changes
