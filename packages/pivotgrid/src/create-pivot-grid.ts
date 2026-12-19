@@ -22,10 +22,11 @@ import {
  *   diganti lewat `option('dataSource', ...)` karena belum didukung.
  * - `fields`, `showGrandTotals`, `grandTotalsPosition`, `showSubtotals`,
  *   `expandAll`, `rowHeaderWidth`, `columnHeaderHeight`, `fieldChooser`,
- *   `stateStoring`, dan seluruh callback `on*` diteruskan ke renderer.
- * - `rtlEnabled`, `locale`, `cellTemplate`, `export`, dan `onExported` ikut
- *   disimpan dan dikembalikan getter `option()` tanpa efek; implementasi
- *   RTL/locale/template/export belum tersedia.
+ *   `stateStoring`, `cellTemplate`, dan seluruh callback `on*` diteruskan ke
+ *   renderer. `cellTemplate` dirender ke sel data lewat template bridge core.
+ * - `rtlEnabled`, `locale`, `export`, dan `onExported` ikut disimpan dan
+ *   dikembalikan getter `option()` tanpa efek; implementasi RTL/locale/export
+ *   belum tersedia.
  *
  * `container` opsional: bila diberikan, root grid, toolbar field chooser, dan
  * bantuan aksesibilitas dipasang di dalamnya. Bila tidak diberikan, factory

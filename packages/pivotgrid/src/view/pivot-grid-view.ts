@@ -23,6 +23,7 @@ import type {
 import type { PivotCube } from '../data/cube.js';
 import type { PivotLayout, PivotLayoutOptions } from '../model/layout.js';
 
+import { PivotCellTemplateManager } from './pivot-cell-template.js';
 import {
   collectFieldValues,
   collectRowData,
@@ -250,9 +251,11 @@ import {
  * - `option(name, value?)` memakai nama opsi publik `PivotGridOptions`.
  *   `dataSource` array dipetakan ke `data`; opsi layout publik dipetakan ke
  *   `layoutOptions`; `fields`/`dataSource`/`expandAll` membangun ulang layout
- *   dan memangkas path ekspansi yang tidak valid. `rtlEnabled`, `locale`,
- *   `cellTemplate`, `export`, `onExported`, dan `dataSource` non-array
- *   disimpan untuk getter tetapi belum diterapkan ke DOM.
+ *   dan memangkas path ekspansi yang tidak valid. `cellTemplate` memasang
+ *   template sel data (update saat sel sama dirender ulang, dispose saat sel
+ *   keluar window/template diganti/destroy). `rtlEnabled`, `locale`, `export`,
+ *   `onExported`, dan `dataSource` non-array disimpan untuk getter tetapi
+ *   belum diterapkan ke DOM.
  * - `refresh()` dan `repaint()` setara: render ulang dari cube/layout/opsi saat
  *   ini. `beginUpdate()`/`endUpdate()` menunda render (nested) dan
  *   menggabungkannya satu kali di `endUpdate()` terluar memakai scheduler core;
@@ -383,8 +386,9 @@ export interface PivotGridViewOptions<T = unknown> {
    * Opsi publik pra-factory (langkah 2). `dataSource` bentuk array dipetakan
    * ke `data`; `DataStore`/`PivotStore` disimpan tanpa diterapkan sampai
    * langkah remote. `showGrandTotals`/`grandTotalsPosition`/`showSubtotals`
-   * dipetakan ke `layoutOptions`. `rtlEnabled`/`locale`/`cellTemplate`/
-   * `export`/`onExported` disimpan dan dikembalikan getter tanpa efek DOM.
+   * dipetakan ke `layoutOptions`. `cellTemplate` diteruskan ke renderer sel
+   * data. `rtlEnabled`/`locale`/`export`/`onExported` disimpan dan
+   * dikembalikan getter tanpa efek DOM.
    */
   readonly dataSource?: PivotDataSourceInput<T> | PivotStore | undefined;
   readonly showGrandTotals?: PivotGridOptions<T>['showGrandTotals'] | undefined;
@@ -622,6 +626,8 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
   #fieldDefinitions: readonly PivotField<T>[] | undefined;
   /** Snapshot state terakhir untuk `getState()` setelah `destroy()`. */
   #destroyedState: PivotState | null = null;
+  /** Lifecycle template sel data lintas render; di-dispose saat destroy. */
+  readonly #cellTemplates = new PivotCellTemplateManager();
 
   constructor(options: PivotGridViewOptions<T>) {
     // Persistensi dibuat + dipulihkan SEBELUM cube/layout dibangun. Overlay
@@ -900,6 +906,8 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
 
   #disposeDom(): void {
     this.#scheduler.dispose();
+    // Seluruh handle template sel di-dispose sebelum DOM dibuang.
+    this.#cellTemplates.dispose();
     // Flush state ekspansi yang masih tertunda (debounce) sebelum pegangan
     // persistensi dilepas, supaya toggle terakhir tidak hilang.
     this.#persistence?.dispose();
@@ -996,6 +1004,7 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
       anchor: this.#anchor,
       expansion: this.#expansion,
       describedBy: this.#a11y.describedBy,
+      cellTemplates: this.#cellTemplates,
     };
     const result: PivotGridRenderResult = renderGrid(
       this.element,
@@ -1281,6 +1290,13 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
           ...this.#options,
           [name]: value,
         } as PivotGridViewOptions<T>;
+        this.#render();
+        return true;
+      case 'cellTemplate':
+        this.#options = {
+          ...this.#options,
+          cellTemplate: value as PivotGridViewOptions<T>['cellTemplate'],
+        };
         this.#render();
         return true;
       case 'fieldChooser':

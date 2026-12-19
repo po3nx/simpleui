@@ -514,9 +514,7 @@ describe('createPivotGrid — factory publik', () => {
     expect(onExported).not.toHaveBeenCalled();
   });
 
-  it('opsi belum berefek tersimpan, dikembalikan getter, dan DOM tidak berubah', () => {
-    const template = vi.fn(() => document.createElement('span'));
-    const nextTemplate = vi.fn(() => document.createElement('span'));
+  it('opsi belum berefek tersimpan tanpa mengubah DOM; cellTemplate kini merender', () => {
     const onExported = vi.fn();
     const exported = {
       enabled: true,
@@ -525,39 +523,54 @@ describe('createPivotGrid — factory publik', () => {
     const { api } = mount({
       locale: 'id-ID',
       rtlEnabled: true,
-      cellTemplate: template,
       export: exported,
       onExported,
     });
     expect(api.option('locale')).toBe('id-ID');
     expect(api.option('rtlEnabled')).toBe(true);
-    expect(api.option('cellTemplate')).toBe(template);
     expect(api.option('export')).toEqual(exported);
     expect(api.option('onExported')).toBe(onExported);
     expect(api.element.getAttribute('dir')).toBeNull();
     expect(api.element.getAttribute('lang')).toBeNull();
-    expect(template).not.toHaveBeenCalled();
     expect(onExported).not.toHaveBeenCalled();
 
     const initialHtml = api.element.innerHTML;
     const initialCell = queryAll(api.element, '[role="gridcell"]')[0];
     api.option('locale', 'en-US');
     api.option('rtlEnabled', false);
-    api.option('cellTemplate', nextTemplate);
     api.option('export', { enabled: false, formats: ['csv'] });
     api.option('onExported', onExported);
     expect(api.option('locale')).toBe('en-US');
     expect(api.option('rtlEnabled')).toBe(false);
-    expect(api.option('cellTemplate')).toBe(nextTemplate);
     expect(api.option('export')).toEqual({ enabled: false, formats: ['csv'] });
     expect(api.option('onExported')).toBe(onExported);
     expect(api.element.getAttribute('dir')).toBeNull();
     expect(api.element.getAttribute('lang')).toBeNull();
-    expect(template).not.toHaveBeenCalled();
-    expect(nextTemplate).not.toHaveBeenCalled();
     expect(onExported).not.toHaveBeenCalled();
     expect(api.element.innerHTML).toBe(initialHtml);
     expect(queryAll(api.element, '[role="gridcell"]')[0]).toBe(initialCell);
+
+    // Opsi publik `cellTemplate` kini berefek: renderer dipanggil per sel.
+    const template = vi.fn((container: HTMLElement) => {
+      container.textContent = 'publik';
+      return { update: () => undefined, dispose: () => undefined };
+    });
+    const nextTemplate = vi.fn((container: HTMLElement) => {
+      container.textContent = 'publik-baru';
+      return { update: () => undefined, dispose: () => undefined };
+    });
+    api.option('cellTemplate', template);
+    const cells = queryAll(api.element, '[role="gridcell"]');
+    expect(api.option('cellTemplate')).toBe(template);
+    expect(template).toHaveBeenCalledTimes(cells.length);
+    expect(cells.every((cell) => cell.textContent === 'publik')).toBe(true);
+    api.option('cellTemplate', nextTemplate);
+    expect(api.option('cellTemplate')).toBe(nextTemplate);
+    expect(
+      queryAll(api.element, '[role="gridcell"]').every(
+        (cell) => cell.textContent === 'publik-baru',
+      ),
+    ).toBe(true);
   });
 
   it('tidak ada pelanggaran axe critical/serious melalui API publik', async () => {
