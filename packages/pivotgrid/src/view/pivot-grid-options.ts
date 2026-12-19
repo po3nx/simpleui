@@ -145,7 +145,8 @@ function mergeExtendedOptions<T>(
     export: mergeField(next.export, current.export),
     rtlEnabled: mergeField(next.rtlEnabled, current.rtlEnabled),
     locale: mergeField(next.locale, current.locale),
-    cellTemplate: mergeField(next.cellTemplate, current.cellTemplate),
+    cellTemplate:
+      'cellTemplate' in next ? next.cellTemplate : current.cellTemplate,
     onCellClick: mergeField(next.onCellClick, current.onCellClick),
     onCellPrepared: mergeField(next.onCellPrepared, current.onCellPrepared),
     onExported: mergeField(next.onExported, current.onExported),

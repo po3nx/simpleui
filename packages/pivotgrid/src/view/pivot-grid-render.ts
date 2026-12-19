@@ -1,7 +1,5 @@
 import { createElement, setAttributes } from '@simpleuijs/core';
 
-import type { PivotCellPreparedEvent } from '../api/types.js';
-import type { PivotCube } from '../data/cube.js';
 import {
   type PivotHeaderWindow,
   type PivotHeaderWindowCell,
@@ -10,11 +8,16 @@ import {
 import {
   type PivotHeaderCell,
   type PivotLayout,
-  type PivotLayoutNode,
   type PivotLayoutNodeKind,
 } from '../model/layout.js';
 import type { PivotWindow } from '../model/viewport.js';
 
+import { collectRowData } from './pivot-grid-api.js';
+import {
+  createDataCell,
+  type DataCellContext,
+  type RowCellContext,
+} from './pivot-data-cell.js';
 import {
   applyColumnWidth,
   applyGridAttributes,
@@ -36,10 +39,10 @@ import {
 } from './pivot-grid-geometry.js';
 import {
   clampActiveCell,
-  pivotCellDomId,
   type PivotActiveCell,
   type PivotGridNavigationGeometry,
 } from './pivot-grid-keyboard.js';
+import type { PivotCellTemplateManager } from './pivot-cell-template.js';
 import {
   applyScrollSurface,
   applyStickyColumnHeaderBand,
@@ -47,7 +50,6 @@ import {
   applyStickyRowHeaderCell,
 } from './pivot-grid-scroll.js';
 import {
-  totalDataCellClassName,
   totalHeaderAriaLabel,
   totalHeaderClassName,
   totalRowClassName,
@@ -317,76 +319,6 @@ function buildColumnHeaderBand(
   return band;
 }
 
-interface DataCellContext<T> {
-  readonly cube: PivotCube<T>;
-  readonly measureId: string | undefined;
-  readonly columnShift: number;
-  readonly rowLevels: number;
-  readonly columnLevels: number;
-  readonly columnWidths: readonly number[] | undefined;
-  /** Nomor instance untuk id sel yang unik antar grid. */
-  readonly instanceId: number;
-  /** Sel aktif (indeks data) yang diberi penanda visual; `null` = tidak ada. */
-  readonly activeCell: PivotActiveCell | null;
-  /** Callback publik pra-persiapan sel (dipanggil per sel data per render). */
-  readonly onCellPrepared?:
-    ((event: PivotCellPreparedEvent) => void) | undefined;
-}
-
-/**
- * Sel data. `id` stabil berasal dari indeks ARIA absolut (header ikut dihitung)
- * sehingga `aria-activedescendant` menunjuk sel yang sama walau window
- * bergeser. Penanda `data-pivot-active` hanya dipasang pada sel aktif.
- */
-function createDataCell<T>(
-  context: DataCellContext<T>,
-  row: PivotLayoutNode,
-  column: PivotLayoutNode,
-  position: { readonly row: number; readonly column: number },
-): HTMLElement {
-  const cubeCell = context.cube.getCell(row.path, column.path);
-  const raw =
-    context.measureId === undefined
-      ? null
-      : cubeCell?.values[context.measureId];
-  const value = raw === null || raw === undefined ? null : raw;
-  const cell = createElement('div', {
-    className: totalDataCellClassName(row, column),
-    text: value === null ? '' : String(value),
-  });
-  const active = context.activeCell;
-  setAttributes(cell, {
-    id: pivotCellDomId(
-      context.instanceId,
-      context.columnLevels + position.row + 1,
-      context.rowLevels + position.column + 1,
-    ),
-    role: 'gridcell',
-    'aria-colindex': context.rowLevels + position.column + 1,
-    'data-pivot-row-index': position.row,
-    'data-pivot-column-index': position.column,
-    'data-pivot-active':
-      active !== null &&
-      active.row === position.row &&
-      active.column === position.column
-        ? 'true'
-        : undefined,
-    'data-row-kind': row.kind,
-    'data-column-kind': column.kind,
-  });
-  if (context.columnShift !== 0) {
-    cell.style.transform = `translateX(${context.columnShift}px)`;
-  }
-  applyColumnWidth(cell, context.columnWidths, position.column);
-  context.onCellPrepared?.({
-    rowPath: row.path,
-    columnPath: column.path,
-    value,
-    element: cell,
-  });
-  return cell;
-}
-
 interface BodyBandContext<T>
   extends DataCellContext<T>, ExpansionHeaderContext {
   readonly layout: PivotLayout;
@@ -418,6 +350,13 @@ function buildBodyBand<T>(
   let rowIndex = window.rowStart;
   for (const rowNode of window.rows) {
     const row = createRow(columnLevels + rowIndex + 1, rowNode.kind);
+    const rowContext: RowCellContext<T> = {
+      ...context,
+      rowData:
+        context.cellTemplate === undefined
+          ? []
+          : collectRowData(context.data, context.fields, rowNode.path),
+    };
     for (let level = 0; level < rowLevels; level += 1) {
       const cell = rowHeaderCells[level]?.get(rowIndex);
       // Hanya anchor yang dirender; baris lain ditutupi `rowSpan` sel ini.
@@ -434,7 +373,7 @@ function buildBodyBand<T>(
     let columnIndex = window.columnStart;
     for (const columnNode of window.columns) {
       row.append(
-        createDataCell(context, rowNode, columnNode, {
+        createDataCell(rowContext, rowNode, columnNode, {
           row: rowIndex,
           column: columnIndex,
         }),
@@ -461,6 +400,7 @@ interface BandContext<T> {
   readonly expansion: PivotExpansionState;
   readonly rowGroups: PivotGroupIndex;
   readonly columnGroups: PivotGroupIndex;
+  readonly cellTemplates: PivotCellTemplateManager;
 }
 
 /** Bangun kedua band; band kosong tidak dipasang. */
@@ -493,6 +433,10 @@ function buildBands<T>(context: BandContext<T>): HTMLElement[] {
     instanceId: context.instanceId,
     activeCell: context.activeCell,
     onCellPrepared: context.options.onCellPrepared,
+    cellTemplate: context.options.cellTemplate,
+    cellTemplates: context.cellTemplates,
+    data: context.options.data,
+    fields: context.options.fields,
     groups: context.rowGroups,
     expansion: context.expansion,
   });
@@ -520,6 +464,8 @@ export interface PivotRenderContext {
   readonly expansion: PivotExpansionState;
   /** Id elemen instruksi keyboard untuk `aria-describedby` root. */
   readonly describedBy: string;
+  /** Manajer lifecycle template sel; dipakai lintas render. */
+  readonly cellTemplates: PivotCellTemplateManager;
 }
 
 /** Atribut/size root + geometri navigasi + sel aktif efektif satu render. */
@@ -601,6 +547,19 @@ export function renderGrid<T>(
   options: ResolvedPivotGridViewOptions<T>,
   context: PivotRenderContext,
 ): PivotGridRenderResult {
+  context.cellTemplates.beginRender();
+  try {
+    return renderGridNow(element, options, context);
+  } finally {
+    context.cellTemplates.endRender();
+  }
+}
+
+function renderGridNow<T>(
+  element: HTMLElement,
+  options: ResolvedPivotGridViewOptions<T>,
+  context: PivotRenderContext,
+): PivotGridRenderResult {
   const geometry = resolveGridGeometry(options, context);
   const {
     layout,
@@ -634,6 +593,7 @@ export function renderGrid<T>(
       expansion: context.expansion,
       rowGroups,
       columnGroups,
+      cellTemplates: context.cellTemplates,
     }),
     managedScroll: context.managedScroll,
     rowHeaderWidth: geometry.rowHeaderWidth,

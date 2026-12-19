@@ -471,11 +471,10 @@ describe('PivotGridView — option getter/setter (langkah 2)', () => {
     });
   });
 
-  it('opsi belum didukung tersimpan tanpa mengubah DOM', () => {
+  it('opsi belum didukung tersimpan tanpa mengubah DOM; cellTemplate kini berefek', () => {
     const { view } = mountData();
     const initialHtml = view.element.innerHTML;
     const initialCell = queryAll(view.element, '[role="gridcell"]')[0];
-    const cellTemplate = vi.fn(() => document.createElement('span'));
     const exported = {
       enabled: true,
       formats: ['csv', 'xlsx'] as const,
@@ -484,21 +483,29 @@ describe('PivotGridView — option getter/setter (langkah 2)', () => {
 
     view.option('rtlEnabled', true);
     view.option('locale', 'id-ID');
-    view.option('cellTemplate', cellTemplate);
     view.option('export', exported);
     view.option('onExported', onExported);
 
     expect(view.option('rtlEnabled')).toBe(true);
     expect(view.option('locale')).toBe('id-ID');
-    expect(view.option('cellTemplate')).toBe(cellTemplate);
     expect(view.option('export')).toEqual(exported);
     expect(view.option('onExported')).toBe(onExported);
-    expect(cellTemplate).not.toHaveBeenCalled();
     expect(onExported).not.toHaveBeenCalled();
     expect(view.element.getAttribute('dir')).toBeNull();
     expect(view.element.getAttribute('lang')).toBeNull();
     expect(view.element.innerHTML).toBe(initialHtml);
     expect(queryAll(view.element, '[role="gridcell"]')[0]).toBe(initialCell);
+
+    // cellTemplate sudah didukung: opsi ini merender isi sel lewat renderer.
+    const cellTemplate = vi.fn((container: HTMLElement) => {
+      container.textContent = 'tpl';
+      return { update: () => undefined, dispose: () => undefined };
+    });
+    view.option('cellTemplate', cellTemplate);
+    const cells = queryAll(view.element, '[role="gridcell"]');
+    expect(view.option('cellTemplate')).toBe(cellTemplate);
+    expect(cellTemplate).toHaveBeenCalledTimes(cells.length);
+    expect(cells.every((cell) => cell.textContent === 'tpl')).toBe(true);
   });
 
   it('dataSource non-array disimpan tanpa diterapkan (remote belum didukung)', () => {
