@@ -1,15 +1,26 @@
 import {
   defineComponent,
+  Fragment,
+  getCurrentInstance,
   h,
   onMounted,
   onUnmounted,
+  onUpdated,
+  render,
   ref,
+  shallowRef,
   watch,
+  type AppContext,
   type PropType,
+  type ShallowRef,
+  type Slots,
   type StyleValue,
+  type VNode,
 } from 'vue';
+import type { TemplateRenderer } from '@simpleuijs/core';
 import {
   createPivotGrid,
+  type PivotCellTemplateContext,
   type PivotGridApi,
   type PivotGridOptions,
 } from '@simpleuijs/pivotgrid';
@@ -52,6 +63,91 @@ const PIVOT_OPTION_KEYS = [
 ] as const;
 
 type PivotOptionKey = (typeof PIVOT_OPTION_KEYS)[number];
+
+type SlotFn = NonNullable<Slots[string]>;
+
+/**
+ * Host slot sel: render function Vue ini memanggil slot `#cell` di dalam
+ * render (bukan di lifecycle), sehingga dependency reaktif yang dibaca slot
+ * dilacak oleh effect render komponennya dan VNode di-patch di container sel.
+ * Konteks terbaru datang lewat `shallowRef` saat handle `update` dipanggil.
+ */
+const CellSlotHost = defineComponent({
+  name: 'SimpleUIPivotGridCellSlot',
+  props: {
+    readSlot: {
+      type: Function as PropType<() => SlotFn | undefined>,
+      required: true,
+    },
+    context: {
+      type: Object as PropType<ShallowRef<PivotCellTemplateContext<unknown>>>,
+      required: true,
+    },
+  },
+  setup(props) {
+    return () => {
+      const slot = props.readSlot();
+      const nodes = slot
+        ? (slot(props.context.value) as VNode[] | undefined)
+        : undefined;
+      return h(Fragment, null, nodes ?? []);
+    };
+  },
+});
+
+/**
+ * Baca fungsi slot mentah dari children VNode bila ada. Untuk slot render
+ * function, `slots['cell']` adalah wrapper `withCtx` yang memperingatkan bila
+ * dipanggil di dalam lifecycle; fungsi mentah tetap dilacak oleh effect render
+ * `CellSlotHost`. Slot hasil kompilasi template sudah membawa `withCtx`
+ * sendiri sehingga aman dipakai langsung.
+ */
+function createSlotReader(
+  instance: ReturnType<typeof getCurrentInstance>,
+  slots: Slots,
+): () => SlotFn | undefined {
+  return () => {
+    const children = instance?.vnode.children;
+    if (
+      children !== null &&
+      typeof children === 'object' &&
+      !Array.isArray(children)
+    ) {
+      const raw = (children as Record<string, unknown>)['cell'];
+      if (typeof raw === 'function') return raw as SlotFn;
+    }
+    return slots['cell'] as SlotFn | undefined;
+  };
+}
+
+/**
+ * Bridge slot sel PivotGrid ke `TemplateRenderer`: VNode slot dirender ke
+ * container sel lewat komponen host reaktif, `update` mengganti konteks
+ * (VNode di-patch tanpa mount ulang), dan `dispose` meng-unmount VNode
+ * (`render(null, container)`). Slot dibaca lewat getter agar fungsi slot
+ * terbaru selalu dipakai.
+ */
+function createSlotTemplate(
+  readSlot: () => SlotFn | undefined,
+  appContext: AppContext | null,
+): TemplateRenderer {
+  return (container, context) => {
+    const current = shallowRef<PivotCellTemplateContext<unknown>>(
+      context as PivotCellTemplateContext<unknown>,
+    );
+    const vnode = h(CellSlotHost, { readSlot, context: current });
+    vnode.appContext = appContext;
+    render(vnode, container);
+    return {
+      update(next) {
+        current.value = next as PivotCellTemplateContext<unknown>;
+      },
+      dispose() {
+        render(null, container);
+      },
+    };
+  };
+}
 
 /** Nilai opsi yang berubah, dibandingkan berdasarkan identitas (shallow). */
 type PivotOptionValues<T> = {
@@ -265,6 +361,12 @@ class VuePivotGridController<T> {
     this.#options = current;
   }
 
+  /** Render ulang dari state saat ini; dipakai saat fungsi slot berganti. */
+  repaint(): void {
+    if (this.#api.isDisposed) return;
+    this.#api.repaint();
+  }
+
   dispose(): void {
     // `PivotGridApi.dispose()` idempoten, jadi cleanup ganda aman.
     this.#api.dispose();
@@ -349,18 +451,37 @@ export const PivotGrid = defineComponent({
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const host = ref<HTMLElement | null>(null);
     let controller: VuePivotGridController<unknown> | null = null;
     const readProps = (): VuePivotGridProps<unknown> =>
       props as unknown as VuePivotGridProps<unknown>;
+    const instance = getCurrentInstance();
+    const readSlot = createSlotReader(instance, slots);
+    const slotTemplate = createSlotTemplate(
+      readSlot,
+      instance?.appContext ?? null,
+    );
+    let currentSlot = readSlot();
+
+    /**
+     * Opsi efektif: prop `cellTemplate` eksplisit menang; bila prop tidak
+     * diberikan dan slot `cell` ada, wrapper slot stabil yang dipakai.
+     */
+    const resolveProps = (): VuePivotGridProps<unknown> => {
+      const raw = readProps();
+      if (raw.cellTemplate !== undefined || currentSlot === undefined) {
+        return raw;
+      }
+      return { ...raw, cellTemplate: slotTemplate };
+    };
 
     onMounted(() => {
       const element = host.value;
       if (!element) return;
       controller = new VuePivotGridController<unknown>(
         element,
-        readProps(),
+        resolveProps(),
         readProps,
       );
     });
@@ -368,10 +489,21 @@ export const PivotGrid = defineComponent({
       controller?.dispose();
       controller = null;
     });
+    onUpdated(() => {
+      const nextSlot = readSlot();
+      if (nextSlot === currentSlot) return;
+      currentSlot = nextSlot;
+      controller?.update(resolveProps());
+      // Wrapper slot tetap template efektif saat fungsi slot diganti; paksa
+      // render ulang agar sel memakai fungsi slot terbaru tanpa re-mount.
+      if (readProps().cellTemplate === undefined && nextSlot !== undefined) {
+        controller?.repaint();
+      }
+    });
     watch(
       () => PIVOT_OPTION_KEYS.map((key) => readProps()[key]),
       () => {
-        controller?.update(readProps());
+        controller?.update(resolveProps());
       },
     );
 

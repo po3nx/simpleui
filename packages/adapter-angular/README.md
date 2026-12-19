@@ -77,6 +77,7 @@ interface Sale {
     <sui-pivot-grid
       [dataSource]="rows"
       [fields]="fields"
+      [cellTemplate]="cellTemplate"
       showGrandTotals="both"
       [fieldChooser]="{ enabled: true }"
       [onCellClick]="onCellClick"
@@ -89,11 +90,28 @@ export class PivotComponent {
     { id: 'region', dataField: 'region', caption: 'Region', area: 'row' },
     { id: 'amount', dataField: 'amount', caption: 'Nilai', area: 'data' },
   ];
+  readonly cellTemplate: AngularPivotGridProps<Sale>['cellTemplate'] = (
+    container,
+    context,
+  ) => {
+    const render = (value: unknown): void => {
+      container.textContent = `Nilai: ${value === null ? '—' : String(value)}`;
+    };
+    render(context.value);
+    return {
+      update: (next) => render(next.value),
+      dispose: () => container.replaceChildren(),
+    };
+  };
   readonly onCellClick: AngularPivotGridProps<Sale>['onCellClick'] = (event) =>
     event.cancel();
 }
 ```
 
+- `cellTemplate` adalah input fungsi `(container, context) => { update, dispose }`
+  (`TemplateRenderer`); `context` berisi `data`/`row`, `value`, `rowPath`,
+  `columnPath`, `measure`, `column` (`{ field, caption? }`), dan `index`. Isi
+  sel dengan DOM teks (`textContent`/node aman), jangan `innerHTML` dari data.
 - Input komponen memetakan seluruh opsi publik `PivotGridOptions` (tanpa
   `container`; host `div` disediakan adapter) dan meneruskan tipe publik
   `AngularPivotGridProps<T>`.
