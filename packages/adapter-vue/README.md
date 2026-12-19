@@ -64,10 +64,25 @@ const fields = [
     :field-chooser="{ enabled: true }"
     class="pivot-uji"
     :on-cell-click="(event) => event.cancel()"
-  />
+  >
+    <template #cell="{ value, rowPath, columnPath, measure }">
+      <strong>{{ value ?? '—' }}</strong>
+      <small>
+        {{ rowPath.join('/') }} · {{ columnPath.join('/') }} · {{ measure }}
+      </small>
+    </template>
+  </PivotGrid>
 </template>
 ```
 
+- Slot scoped `#cell` menerima konteks `PivotCellTemplateContext`:
+  `data`/`row`, `value`, `rowPath`, `columnPath`, `measure`, `column`
+  (`{ field, caption? }`), dan `index`. Slot dirender sebagai VNode ke sel
+  (teks di-escape Vue); jangan menulis data pengguna lewat `v-html`.
+- Precedence: prop `cellTemplate` (fungsi `TemplateRenderer`) yang diberikan
+  eksplisit menang atas slot `#cell`; bila prop tidak diberikan, slot dipakai.
+  Mengganti prop/slot meng-update sel tanpa re-mount grid dan me-dispose VNode
+  atau handle lama.
 - Meneruskan seluruh opsi publik `PivotGridOptions` (tanpa `container`; host
   disediakan adapter) ditambah `class`/`style` sebagai atribut fallthrough ke
   host `div`.

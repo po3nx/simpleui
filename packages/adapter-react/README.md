@@ -54,6 +54,30 @@ import '@simpleuijs/pivotgrid/styles.css';
 />;
 ```
 
+Template sel memakai fungsi `TemplateRenderer` lewat prop `cellTemplate`
+(kontrak yang sama dengan `@simpleuijs/pivotgrid`):
+
+```tsx
+import type { TemplateRenderer } from '@simpleuijs/core';
+
+const cellTemplate: TemplateRenderer = (container, context) => {
+  const render = (value: unknown): void => {
+    container.textContent = `Nilai: ${value === null ? '—' : String(value)}`;
+  };
+  render(context.value);
+  return {
+    update: (next) => render(next.value),
+    dispose: () => container.replaceChildren(),
+  };
+};
+
+<PivotGrid dataSource={rows} fields={fields} cellTemplate={cellTemplate} />;
+```
+
+- `cellTemplate` adalah fungsi `(container, context) => { update, dispose }`;
+  `context` berisi `data`/`row`, `value`, `rowPath`, `columnPath`, `measure`,
+  `column` (`{ field, caption? }`), dan `index`. Isi sel dengan DOM teks
+  (`textContent`/node aman), jangan `innerHTML` dari data.
 - Meneruskan seluruh opsi publik `PivotGridOptions` (tanpa `container`; host
   disediakan adapter) ditambah `className`/`style` untuk host.
 - Perubahan props diterapkan lewat `PivotGridApi.option()` di grid yang sama

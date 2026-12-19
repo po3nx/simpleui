@@ -37,6 +37,16 @@ const pivot = createVanillaPivotGrid(document.querySelector('#pivot'), {
   onFieldValueExpanded: (event) => {
     // event.cancel() membatalkan ekspansi secara sinkron.
   },
+  cellTemplate: (container, context) => {
+    const label = (value) => (value === null ? '—' : String(value));
+    container.textContent = `Nilai: ${label(context.value)}`;
+    return {
+      update: (next) => {
+        container.textContent = `Nilai: ${label(next.value)}`;
+      },
+      dispose: () => container.replaceChildren(),
+    };
+  },
 });
 
 // Patch parsial: grid yang sama, callback yang tidak disebut tetap aktif.
@@ -45,9 +55,17 @@ pivot.update({ rowHeaderWidth: 200 });
 // Perubahan fields/dataSource membangun ulang cube/layout tanpa re-mount.
 pivot.update({ dataSource: nextRows, fields: nextFields });
 
-pivot.destroy(); // idempoten
+// Mengganti fungsi template me-dispose handle lama dan mount template baru;
+// `cellTemplate: undefined` mengembalikan sel ke teks default.
+pivot.update({ cellTemplate: nextCellTemplate });
+
+pivot.destroy(); // idempoten, me-dispose seluruh handle template
 ```
 
+- `cellTemplate` adalah fungsi `(container, context) => { update, dispose }`
+  (`TemplateRenderer`); `context` berisi `data`/`row`, `value`, `rowPath`,
+  `columnPath`, `measure`, `column` (`{ field, caption? }`), dan `index`. Isi
+  sel dengan DOM teks (`textContent`/node aman), jangan `innerHTML` dari data.
 - Nama factory `createVanillaPivotGrid` dipilih agar tidak bentrok dengan
   `createPivotGrid` dari `@simpleuijs/pivotgrid`, mengikuti pola
   `createDataGrid`.

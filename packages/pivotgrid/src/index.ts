@@ -37,6 +37,12 @@ export type {
   PivotSummaryType,
 } from './api/types.js';
 
+/**
+ * Konteks template sel PivotGrid untuk adapter framework (tipe saja). Field
+ * merupakan superset `TemplateContext` dari `@simpleuijs/core`.
+ */
+export type { PivotCellTemplateContext } from './api/template.js';
+
 export {
   encodePivotPath,
   MAX_PIVOT_PATH_DEPTH,

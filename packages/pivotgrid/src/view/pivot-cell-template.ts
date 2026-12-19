@@ -7,6 +7,7 @@ import {
   type TemplateRenderer,
 } from '@simpleuijs/core';
 
+import type { PivotCellTemplateContext } from '../api/template.js';
 import type { PivotCube } from '../data/cube.js';
 
 /**
@@ -26,18 +27,6 @@ import type { PivotCube } from '../data/cube.js';
  * kehilangan entri pada `endRender`; handle-nya di-dispose dan isi sel
  * dibersihkan.
  */
-
-/** Konteks template sel PivotGrid: superset `TemplateContext` dari core. */
-export interface PivotCellTemplateContext<T = unknown> extends TemplateContext<
-  readonly T[]
-> {
-  /** Path baris layout sel (absolut, tidak terpengaruh window). */
-  readonly rowPath: readonly string[];
-  /** Path kolom layout sel (absolut, tidak terpengaruh window). */
-  readonly columnPath: readonly string[];
-  /** Id measure aktif; `undefined` bila cube tidak punya measure. */
-  readonly measure: string | undefined;
-}
 
 /** Input pembentuk konteks sel; semua berasal dari state render. */
 export interface PivotCellTemplateContextInput<T = unknown> {
