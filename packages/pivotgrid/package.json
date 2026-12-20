@@ -1,6 +1,6 @@
 {
   "name": "@simpleuijs/pivotgrid",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Cross-tab pivot grid for SimpleUI",
   "license": "Apache-2.0",
   "type": "module",
