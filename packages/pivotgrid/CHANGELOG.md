@@ -1,5 +1,37 @@
 # @simpleuijs/pivotgrid
 
+## 1.4.0
+
+### Minor Changes
+
+- b616591: Opsi publik `cellTemplate` kini berefek di renderer PivotGrid (template bridge
+  bagian 1). Renderer memanggil template per sel data dengan container elemen sel
+  dan konteks yang diperluas: `data`/`row` berisi baris sumber yang cocok dengan
+  path baris (`[]` di mode cube), `value`, `rowPath`, `columnPath`, `measure`,
+  `column` (field measure + caption), serta `index` indeks baris absolut. Handle
+  template di-update saat sel yang sama dirender ulang, di-dispose saat sel keluar
+  window, template diganti/dilepas lewat `option('cellTemplate', ...)`/`update`,
+  atau grid di-destroy; error mount/update/dispose diisolasi ke teks default.
+  Tanpa template, sel tetap memakai teks `textContent` seperti semula. Orkestrasi
+  slot/template khusus adapter framework menyusul di PR berikutnya.
+- 9ccbb8c: Template bridge PivotGrid bagian 2. `@simpleuijs/pivotgrid` mengekspor tipe
+  `PivotCellTemplateContext` (tipe saja) agar adapter dapat mengetik konteks
+  template sel. Adapter Vue menambahkan slot scoped `#cell` pada komponen
+  `PivotGrid` yang menerima konteks tersebut: slot dirender ke container sel
+  lewat VNode, di-update saat konteks/state reaktif berubah, di-dispose saat
+  sel keluar window/template diganti/unmount, dan kalah oleh prop `cellTemplate`
+  eksplisit. Adapter React, Angular, dan vanilla membuktikan passthrough fungsi
+  `cellTemplate` (`TemplateRenderer`) lewat props/input/opsi, termasuk update
+  konteks, penggantian template (dispose handle lama), cleanup saat
+  unmount/destroy, `cancel()`, dan tes aksesibilitas. README tiap adapter kini
+  memuat contoh `cellTemplate`/slot `#cell` beserta panduan keamanan teks/DOM.
+
+### Patch Changes
+
+- 7c57bf5: Rilis `1.3.0`: rilis minor PivotGrid karena `@simpleuijs/pivotgrid` mengekspor factory publik baru `createPivotGrid<T>(options, container?)` beserta tipe `PivotGridApi` dan tipe event terkait, di atas API state/ekspansi, opsi/lifecycle, dan event renderer yang menjadi fondasinya. Renderer internal dan modul view tetap tidak diekspor. Seluruh 11 paket pada fixed group naik bersama ke `1.3.0`. Changeset ini juga menjaga job Changeset tetap hijau karena PR rilis menyentuh `src` (konstanta `VERSION`). Publish dilakukan terpisah lewat tag `v1.3.0`, bukan oleh PR ini.
+- Updated dependencies [7c57bf5]
+  - @simpleuijs/core@1.4.0
+
 ## 1.3.0
 
 ### Minor Changes

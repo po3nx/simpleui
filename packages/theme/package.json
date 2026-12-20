@@ -1,6 +1,6 @@
 {
   "name": "@simpleuijs/theme",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Design tokens and CSS themes for SimpleUI",
   "license": "Apache-2.0",
   "type": "module",

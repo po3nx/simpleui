@@ -1,5 +1,40 @@
 # @simpleuijs/vanilla
 
+## 1.4.0
+
+### Minor Changes
+
+- 705b4e8: Factory `createVanillaPivotGrid` dan plugin jQuery `simpleuiPivotGrid`
+  (PV-023 bagian 2) kini diekspor. Factory membungkus `createPivotGrid` dari
+  `@simpleuijs/pivotgrid` dengan container host nyata, update opsi parsial lewat
+  `PivotGridApi.option()` dalam batch tanpa membuat ulang grid, callback yang
+  selalu membaca opsi terkini (termasuk `cancel()` sinkron), serta cleanup
+  idempoten. Plugin jQuery mengikuti pola `simpleuiDataGrid`: panggilan pertama
+  membuat instance, panggilan berikutnya meng-update, dan instance dibersihkan
+  lewat `getPivotGridInstance(el).destroy()`. Adapter tidak mengekspor CSS;
+  konsumen mengimpor `@simpleuijs/pivotgrid/styles.css` dan token tema.
+
+### Patch Changes
+
+- 9ccbb8c: Template bridge PivotGrid bagian 2. `@simpleuijs/pivotgrid` mengekspor tipe
+  `PivotCellTemplateContext` (tipe saja) agar adapter dapat mengetik konteks
+  template sel. Adapter Vue menambahkan slot scoped `#cell` pada komponen
+  `PivotGrid` yang menerima konteks tersebut: slot dirender ke container sel
+  lewat VNode, di-update saat konteks/state reaktif berubah, di-dispose saat
+  sel keluar window/template diganti/unmount, dan kalah oleh prop `cellTemplate`
+  eksplisit. Adapter React, Angular, dan vanilla membuktikan passthrough fungsi
+  `cellTemplate` (`TemplateRenderer`) lewat props/input/opsi, termasuk update
+  konteks, penggantian template (dispose handle lama), cleanup saat
+  unmount/destroy, `cancel()`, dan tes aksesibilitas. README tiap adapter kini
+  memuat contoh `cellTemplate`/slot `#cell` beserta panduan keamanan teks/DOM.
+- 7c57bf5: Rilis `1.3.0`: rilis minor PivotGrid karena `@simpleuijs/pivotgrid` mengekspor factory publik baru `createPivotGrid<T>(options, container?)` beserta tipe `PivotGridApi` dan tipe event terkait, di atas API state/ekspansi, opsi/lifecycle, dan event renderer yang menjadi fondasinya. Renderer internal dan modul view tetap tidak diekspor. Seluruh 11 paket pada fixed group naik bersama ke `1.3.0`. Changeset ini juga menjaga job Changeset tetap hijau karena PR rilis menyentuh `src` (konstanta `VERSION`). Publish dilakukan terpisah lewat tag `v1.3.0`, bukan oleh PR ini.
+- Updated dependencies [b616591]
+- Updated dependencies [9ccbb8c]
+- Updated dependencies [7c57bf5]
+  - @simpleuijs/pivotgrid@1.4.0
+  - @simpleuijs/core@1.4.0
+  - @simpleuijs/datagrid@1.4.0
+
 ## 1.3.0
 
 ### Patch Changes
