@@ -51,6 +51,12 @@ export interface PivotWindowInput {
   readonly columnWidths?: readonly number[] | undefined;
   readonly viewportHeight?: number | undefined;
   readonly viewportWidth?: number | undefined;
+  /** Container pemanggil; dipakai membedakan root scrollport managed. */
+  readonly container?: HTMLElement | undefined;
+  /** Tinggi scrollport eksplisit (mode managed); `undefined` = CSS/tema. */
+  readonly height?: number | undefined;
+  /** Lebar scrollport eksplisit (mode managed); `undefined` = CSS/tema. */
+  readonly width?: number | undefined;
   /**
    * Tinggi total band header kolom (px) yang menutupi atas scrollport.
    * Renderer mengisinya dari `columnHeaderHeight`, atau jumlah level header x
@@ -116,13 +122,47 @@ interface ColumnMetricsInput {
   readonly totalWidth: number;
 }
 
+/**
+ * Scrollport managed dengan ukuran auto (tanpa opsi `height`/`width` maupun
+ * CSS variable tema) mengikuti tinggi/lebar kontennya sendiri. Mengukur
+ * elemen itu saat render berarti mengukur konten render SEBELUMNYA: setelah
+ * ekspansi/update yang memperbanyak baris, nilai basi itu memotong window dan
+ * baris baru hilang. Anggap poros auto belum terbatas (0 = degradasi render
+ * penuh), sehingga konten selalu tampil sampai pemanggil memberi ukuran.
+ */
+function managedAutoSize(
+  container: HTMLElement,
+  options: PivotWindowInput,
+  property: '--sui-pivot-height' | '--sui-pivot-width',
+  explicit: number | undefined,
+): boolean {
+  if (
+    options.container === undefined ||
+    container === options.container ||
+    explicit !== undefined
+  ) {
+    return false;
+  }
+  if (typeof getComputedStyle !== 'function') return true;
+  const value = getComputedStyle(container).getPropertyValue(property).trim();
+  return value === '' || value === 'auto';
+}
+
 /** Ukuran viewport: opsi eksplisit, lalu ukuran container; 0 = belum terukur. */
 function resolveViewport(
   container: HTMLElement,
   options: PivotWindowInput,
 ): ViewportSize {
-  const height = options.viewportHeight ?? container.clientHeight;
-  const width = options.viewportWidth ?? container.clientWidth;
+  const height =
+    options.viewportHeight ??
+    (managedAutoSize(container, options, '--sui-pivot-height', options.height)
+      ? 0
+      : container.clientHeight);
+  const width =
+    options.viewportWidth ??
+    (managedAutoSize(container, options, '--sui-pivot-width', options.width)
+      ? 0
+      : container.clientWidth);
   return {
     height: height > 0 ? height : 0,
     width: width > 0 ? width : 0,

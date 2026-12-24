@@ -45,6 +45,47 @@ Skenario bawaan (dijalankan untuk setiap adapter):
 `runAdapterContract()` tersedia bila ingin menjalankan kontrak tanpa Vitest
 (mengembalikan daftar hasil, tidak melempar).
 
+## Parity PivotGrid
+
+```ts
+import {
+  describePivotGridParity,
+  type PivotGridHarness,
+} from '@simpleuijs/testing/pivot-grid-parity';
+
+describePivotGridParity('React', (container): PivotGridHarness => ({
+  container,
+  get element() {
+    return (
+      container.querySelector<HTMLElement>('.sui-pivot__grid') ?? container
+    );
+  },
+  get api() {
+    return capturedApi; // Opsional; dipakai skenario state (21–23).
+  },
+  mount(options) {
+    // pasang adapter dengan opsi publik PivotGridOptions
+  },
+  update(options) {
+    // ganti opsi tanpa re-mount
+  },
+  destroy() {
+    // lepas adapter dan DOM-nya
+  },
+}));
+```
+
+- 40 skenario publik: render/hierarki/span, total/subtotal, ekspansi klik dan
+  keyboard, sort/filter/blank/field tersembunyi, state + persistensi, field
+  chooser, `cellTemplate`, event + `cancel()`, ARIA/axe, dan windowing.
+- Fixture: `PIVOT_PARITY_FIELDS`, `PIVOT_PARITY_ROWS`, `pivotParityOptions()`,
+  `pivotParityFields()`, `PIVOT_PARITY_WINDOW_FIELDS`, dan
+  `createPivotParityWindowRows()`.
+- Skenario 39 memakai `axe-core` (peer opsional). Adapter tanpa `api` tetap
+  dapat memakai harness untuk skenario non-state; adapter React/Vue saat ini
+  belum mengekspos `PivotGridApi`, sehingga wrapper test menangkapnya lewat mock
+  test-only pada `createPivotGrid`.
+
 ## Catatan
 
 Subpath `@simpleuijs/testing/adapter` membutuhkan Vitest sebagai peer opsional.
