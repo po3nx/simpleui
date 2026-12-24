@@ -9,6 +9,7 @@ const coverage = coverageOptions({ gate: 'adapter' });
 coverage.exclude = [
   ...(coverage.exclude ?? []),
   'src/grid-parity.ts',
+  'src/pivot-grid-parity.ts',
   'src/aria-snapshot.ts',
   'src/leak-tracker.ts',
 ];

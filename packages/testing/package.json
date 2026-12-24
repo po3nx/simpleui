@@ -24,6 +24,10 @@
     "./grid-parity": {
       "types": "./dist/grid-parity.d.ts",
       "import": "./dist/grid-parity.js"
+    },
+    "./pivot-grid-parity": {
+      "types": "./dist/pivot-grid-parity.d.ts",
+      "import": "./dist/pivot-grid-parity.js"
     }
   },
   "main": "./dist/index.js",
@@ -40,16 +44,21 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@simpleuijs/core": "workspace:*"
+    "@simpleuijs/core": "workspace:*",
+    "@simpleuijs/pivotgrid": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
+    "axe-core": ">=4.0.0",
     "vitest": ">=5.0.0"
   },
   "peerDependenciesMeta": {
+    "axe-core": {
+      "optional": true
+    },
     "vitest": {
       "optional": true
     }

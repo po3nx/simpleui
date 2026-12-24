@@ -379,6 +379,23 @@ describe('PivotGridView — scrollport renderer (PV-010 3a)', () => {
     expect(Number(attribute(root, 'data-pivot-row-end'))).toBeLessThan(100);
   });
 
+  it('update ekspansi pada scrollport managed auto merender semua baris', () => {
+    const cube = buildPivotCube(SALE_ROWS, SALE_FIELDS);
+    const { view } = mount(cube, { expandAll: false });
+    const collapsedRows = bodyRows(view).length;
+    expect(view.element.querySelector('.sui-pivot__spacer')).toBeNull();
+
+    view.update({ expandAll: true });
+
+    expect(bodyRows(view).length).toBeGreaterThan(collapsedRows);
+    expect(view.element.querySelector('.sui-pivot__spacer')).toBeNull();
+    expect(
+      queryAll(view.element, '[role="rowheader"]').map(
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(expect.arrayContaining(['X', 'Y', 'Z']));
+  });
+
   it('tidak membuat scrollbar ganda bila container sudah punya overflow', async () => {
     const { layout, cube } = GRID();
     const { container, view } = mount(
