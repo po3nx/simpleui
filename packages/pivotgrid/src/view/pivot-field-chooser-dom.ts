@@ -36,7 +36,10 @@ function createFieldButton<T>(
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = 'sui-pivot__chooser-field';
-  button.textContent = field.caption;
+  // Nama aksesibel tidak boleh kosong: caption kosong/spasi jatuh ke id field
+  // (PV-021 bagian 1). Teks yang terlihat tetap caption bila tersedia.
+  const caption = field.caption.trim();
+  button.textContent = caption.length > 0 ? field.caption : field.id;
   button.dataset['fieldId'] = field.id;
   return button;
 }

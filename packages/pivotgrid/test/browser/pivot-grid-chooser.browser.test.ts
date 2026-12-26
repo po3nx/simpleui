@@ -185,6 +185,25 @@ describe('PivotGridView field chooser — tombol pembuka', () => {
     expect(dialog(container)).toBeNull();
   });
 
+  it('tombol pembuka, judul dialog, dan status chooser memiliki nama terhubung', () => {
+    const { container } = mountData();
+    const button = trigger(container);
+    expect(button?.textContent).toBe('Field chooser');
+    openViaClick(container);
+    const shown = dialog(container);
+    const labelledBy = shown?.getAttribute('aria-labelledby');
+    expect(labelledBy).toBeTruthy();
+    expect(document.getElementById(labelledBy ?? '')?.textContent).toBe(
+      'Field chooser',
+    );
+    expect(button?.getAttribute('aria-controls')).toBe(shown?.id);
+    expect(
+      container
+        .querySelector('.sui-pivot__chooser-status')
+        ?.getAttribute('aria-label'),
+    ).toBe('Status field chooser');
+  });
+
   it('tidak merender tombol bila chooser nonaktif atau opsi tidak diberikan', () => {
     const disabled = mountData({ fieldChooser: { enabled: false } });
     expect(trigger(disabled.container)).toBeNull();
