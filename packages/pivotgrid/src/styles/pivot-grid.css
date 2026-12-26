@@ -237,6 +237,16 @@
   display: none;
 }
 
+/*
+ * Dialog juga dapat menerima fokus programatik (`tabindex="-1"`) saat tidak
+ * ada field atau focus trap jatuh ke dialog. Cincin fokus memakai token yang
+ * sama agar indikatornya tidak bergantung pada outline bawaan UA.
+ */
+.sui-pivot__chooser:focus-visible {
+  outline: var(--sui-focus-ring-width) solid var(--sui-focus-ring-color);
+  outline-offset: var(--sui-focus-ring-offset);
+}
+
 .sui-pivot__chooser-title {
   margin: 0;
   font-size: var(--sui-font-size-lg);
@@ -372,4 +382,143 @@
 .sui-pivot__chooser-trigger:focus-visible {
   outline: var(--sui-focus-ring-width) solid var(--sui-focus-ring-color);
   outline-offset: var(--sui-focus-ring-offset);
+}
+
+/*
+ * Mode kontras paksa OS (PV-021 bagian 2). Token tema sudah memetakan warna
+ * ke Canvas/CanvasText/Highlight, tetapi seluruh permukaan dipaksa Canvas
+ * sehingga pembeda berbasis latar saja hilang. Blok ini menutup celahnya:
+ * - teks di atas latar Highlight (total, hover, drop target) memakai
+ *   HighlightText agar kontras; sebelumnya CanvasText di atas Highlight;
+ * - header, corner sticky, total, dan dialog dibedakan dengan garis tebal
+ *   CanvasText/ButtonText, bukan latar;
+ * - cincin fokus tetap Highlight dan tidak pernah dihapus. Sel aktif memakai
+ *   latar Canvas supaya cincin Highlight tidak menimpa latar Highlight (mis.
+ *   sel grand total yang sedang aktif).
+ * System colors yang dipakai: Canvas, CanvasText, Highlight, HighlightText,
+ * ButtonText, GrayText.
+ */
+@media (forced-colors: active) {
+  .sui-pivot__grid {
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .sui-pivot__grid:focus-visible {
+    outline: var(--sui-focus-ring-width) solid Highlight;
+    outline-offset: var(--sui-focus-ring-offset);
+  }
+
+  .sui-pivot__viewport,
+  .sui-pivot__header-cell,
+  .sui-pivot__cell,
+  .sui-pivot__chooser {
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .sui-pivot__header[role='rowgroup'] {
+    background-color: Canvas;
+    border-block-end: var(--sui-border-width-thick) solid CanvasText;
+  }
+
+  .sui-pivot__corner {
+    background-color: Canvas;
+    border-color: CanvasText;
+    border-block-end-width: var(--sui-border-width-thick);
+    border-inline-end-width: var(--sui-border-width-thick);
+  }
+
+  .sui-pivot__header-cell,
+  .sui-pivot__cell {
+    border-color: CanvasText;
+  }
+
+  /* Header vs data: garis tebal + bobot semibold, bukan latar. */
+  .sui-pivot__header-cell[role='columnheader'] {
+    border-block-end: var(--sui-border-width-thick) solid CanvasText;
+  }
+
+  .sui-pivot__header-cell[role='rowheader'] {
+    border-inline-end: var(--sui-border-width-thick) solid CanvasText;
+  }
+
+  /* Total: latar Highlight wajib berteks HighlightText. */
+  .sui-pivot__header-cell.sui-pivot__header-cell--subtotal,
+  .sui-pivot__header-cell.sui-pivot__header-cell--grand-total,
+  .sui-pivot__cell.sui-pivot__cell--grand-total {
+    background-color: Highlight;
+    color: HighlightText;
+    border-color: CanvasText;
+  }
+
+  .sui-pivot__cell[data-pivot-active='true'] {
+    background-color: Canvas;
+    color: CanvasText;
+    outline: var(--sui-focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--sui-focus-ring-offset));
+  }
+
+  .sui-pivot__chooser {
+    border: var(--sui-border-width-thick) solid CanvasText;
+  }
+
+  .sui-pivot__chooser:focus-visible {
+    outline: var(--sui-focus-ring-width) solid Highlight;
+    outline-offset: var(--sui-focus-ring-offset);
+  }
+
+  .sui-pivot__chooser-title,
+  .sui-pivot__chooser-help,
+  .sui-pivot__chooser-status,
+  .sui-pivot__chooser-area-title {
+    color: CanvasText;
+  }
+
+  .sui-pivot__chooser-empty {
+    color: GrayText;
+  }
+
+  .sui-pivot__chooser-area {
+    border: var(--sui-border-width) solid CanvasText;
+  }
+
+  .sui-pivot__chooser-area--drop-target {
+    background-color: Canvas;
+    color: CanvasText;
+    outline-color: Highlight;
+  }
+
+  .sui-pivot__chooser-field,
+  .sui-pivot__chooser-trigger {
+    border-color: ButtonText;
+    background-color: Canvas;
+    color: ButtonText;
+  }
+
+  .sui-pivot__chooser-field:hover,
+  .sui-pivot__chooser-trigger:hover {
+    border-color: Highlight;
+    background-color: Canvas;
+    color: ButtonText;
+  }
+
+  .sui-pivot__chooser-field:focus-visible,
+  .sui-pivot__chooser-trigger:focus-visible {
+    outline: var(--sui-focus-ring-width) solid Highlight;
+    outline-offset: var(--sui-focus-ring-offset);
+  }
+
+  .sui-pivot__chooser-field.sui-pivot__chooser-field--dragging {
+    border-style: dashed;
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+
+  .sui-pivot__chooser-item--drop-before::before,
+  .sui-pivot__chooser-item--drop-after::after {
+    background-color: Highlight;
+  }
 }
