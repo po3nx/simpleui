@@ -321,7 +321,7 @@ describe('PivotGrid — penanda visual total (PV-012)', () => {
 });
 
 describe('PivotGrid — nama aksesibel total (PV-012)', () => {
-  it('subtotal diberi konteks aria-label tanpa mengubah teks terlihat', () => {
+  it('subtotal dan member memakai aria-label berhierarki tanpa mengubah teks terlihat', () => {
     const cube = buildPivotCube(SALE_ROWS, SALE_FIELDS);
     const { view } = mount(cube);
     const subtotalHeaders = queryAll(
@@ -332,15 +332,39 @@ describe('PivotGrid — nama aksesibel total (PV-012)', () => {
     expect(subtotalHeaders.length).toBeGreaterThan(0);
     for (const header of subtotalHeaders) {
       const visible = header.textContent ?? '';
+      const label = header.getAttribute('aria-label') ?? '';
+      const depth = header.dataset['depth'] ?? '';
+      // Teks terlihat tetap memberKey; konteks hierarki + subtotal hanya di
+      // aria-label (PV-021 bagian 1).
       expect(visible.length).toBeGreaterThan(0);
       expect(visible).not.toContain('(subtotal)');
-      expect(header.getAttribute('aria-label')).toBe(`${visible} (subtotal)`);
+      expect(label).toContain(visible);
+      expect(label).toContain(`(subtotal, tingkat ${depth})`);
     }
-    // Header member tidak mendapat aria-label tambahan.
-    const memberHeader = view.element.querySelector<HTMLElement>(
-      '.sui-pivot__header-cell[data-pivot-kind="member"]',
-    ) as HTMLElement;
-    expect(memberHeader.hasAttribute('aria-label')).toBe(false);
+    const labels = subtotalHeaders.map((header) =>
+      header.getAttribute('aria-label'),
+    );
+    expect(labels).toContain('Region: A (subtotal, tingkat 1)');
+    expect(labels).toContain('Tahun: 2024 (subtotal, tingkat 1)');
+
+    // Sejak PV-021 bagian 1, header member juga punya aria-label berisi path
+    // field+member dan tingkat; sebelumnya label hanya berasal dari teks.
+    const memberHeaders = queryAll(view.element, '[data-pivot-kind="member"]');
+    expect(memberHeaders.length).toBeGreaterThan(0);
+    for (const header of memberHeaders) {
+      const label = header.getAttribute('aria-label') ?? '';
+      const depth = header.dataset['depth'] ?? '';
+      expect(label.length).toBeGreaterThan(0);
+      expect(label).toContain(`(tingkat ${depth})`);
+      expect(label).not.toContain('(subtotal');
+    }
+    const regionA = memberHeaders.find(
+      (header) =>
+        header.getAttribute('role') === 'rowheader' &&
+        header.dataset['fieldId'] === 'region' &&
+        header.textContent === 'A',
+    );
+    expect(regionA?.getAttribute('aria-label')).toBe('Region: A (tingkat 1)');
   });
 
   it('grand total memakai label opsi untuk teks terlihat dan aria-label', () => {

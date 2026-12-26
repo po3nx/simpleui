@@ -65,6 +65,7 @@ import {
   applyPivotStateFields,
   parsePivotStateInput,
 } from './pivot-grid-state-format.js';
+import { pivotExpansionMessage } from './pivot-grid-a11y-labels.js';
 import {
   createPivotGridA11y,
   createPivotGridKeyboard,
@@ -149,8 +150,12 @@ import {
  * - Sel aktif dijaga terlihat: bila berada di luar area pandang, renderer
  *   menggeser elemen scroll aktif (root mode `managed`, container mode 2b)
  *   seperlunya plus margin, lalu membangun ulang window pada posisi itu.
- * - Live region `role="status"` hanya diumumkan saat navigasi keyboard;
- *   scroll biasa tidak mengubahnya.
+ * - Live region `role="status"` diumumkan saat navigasi keyboard dan setelah
+ *   toggle ekspansi UI (klik/Enter/Space/Ctrl+Enter) yang berhasil. Pesan
+ *   toggle menggantikan pesan posisi; navigasi berikutnya mengembalikan pesan
+ *   posisi. Inisialisasi, restore, scroll, dan method API ekspansi
+ *   (`expandAll`/`collapseAll`/`expandRow`/.../`state`/`resetState`) tidak
+ *   mengumumkan apa pun.
  *
  * Ekspansi runtime (PV-011 bagian 1, rincian di `pivot-grid-expand.ts`):
  * - Himpunan path grup terbuka per poros disimpan immutable di renderer dan
@@ -1114,6 +1119,16 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
     this.#render();
     this.#anchor = null;
     this.#keepActiveVisible();
+    // Pengumuman hanya untuk toggle UI yang benar-benar terjadi (bukan no-op
+    // atau event yang dibatalkan). Pesan menggantikan pesan posisi sel aktif;
+    // navigasi keyboard berikutnya menulis ulang posisi.
+    this.#a11y.announce(
+      pivotExpansionMessage(
+        axis === 'row' ? this.#cube.rowFields : this.#cube.columnFields,
+        groupPath,
+        !expanded,
+      ),
+    );
     this.#persist();
     this.#finishStateMutation(before);
     return true;

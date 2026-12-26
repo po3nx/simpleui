@@ -1308,6 +1308,38 @@ async function scenarioStateChanged(
   expect(changes[1]?.state.expandedRows).toEqual([]);
 }
 
+function expectHeaderHierarchyMetadata(container: HTMLElement): void {
+  // Metadata hierarki header lewat aria-label (PV-021 bagian 1): tidak ada
+  // aria-level/posinset/setsize di role=grid dan root tetap grid (bukan
+  // treegrid); aria-sort tidak dipasang karena PivotGrid tidak mensortir kolom.
+  expect(
+    queryAll(
+      container,
+      '[aria-level], [aria-posinset], [aria-setsize], [aria-sort], [role="treegrid"]',
+    ),
+  ).toEqual([]);
+  expect(
+    queryAll(container, '[role="rowheader"], [role="columnheader"]').every(
+      (cell) => (cell.getAttribute('aria-label') ?? '').trim().length > 0,
+    ),
+  ).toBe(true);
+  expect(
+    headerByText(container, 'rowheader', 'A', 'member')?.getAttribute(
+      'aria-label',
+    ),
+  ).toBe('Region: A (tingkat 1)');
+  expect(
+    headerByText(container, 'rowheader', 'X', 'member')?.getAttribute(
+      'aria-label',
+    ),
+  ).toBe('Region: A / Kota: X (tingkat 2)');
+  expect(
+    headerByText(container, 'columnheader', '2024', 'member')?.getAttribute(
+      'aria-label',
+    ),
+  ).toBe('Tahun: 2024 (tingkat 1)');
+}
+
 async function scenarioAria(
   harness: PivotGridHarness,
   container: HTMLElement,
@@ -1323,6 +1355,9 @@ async function scenarioAria(
   const describedBy = grid.getAttribute('aria-describedby');
   expect(describedBy).toBeTruthy();
   expect(document.getElementById(describedBy ?? '')).not.toBeNull();
+  // Inisialisasi tidak mengumumkan apa pun ke live region.
+  expect(queryAll(container, '.sui-pivot__live')[0]?.textContent).toBe('');
+  expectHeaderHierarchyMetadata(container);
   expect(
     headerRows(container).map((row) => row.getAttribute('aria-rowindex')),
   ).toEqual(['1', '2']);
@@ -1355,6 +1390,11 @@ async function scenarioAria(
   ).toBe(false);
   click(expandableHeader(container, 'row', ['A']));
   expect(ariaExpanded(container, 'row', ['A'])).toBe('false');
+  // Toggle UI mengumumkan hasilnya dengan label hierarki; berlaku di semua
+  // adapter karena berasal dari renderer.
+  expect(queryAll(container, '.sui-pivot__live')[0]?.textContent).toBe(
+    'Region: A (tingkat 1) diciutkan',
+  );
 }
 
 async function scenarioNavigation(

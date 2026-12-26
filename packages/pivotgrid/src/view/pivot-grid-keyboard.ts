@@ -43,11 +43,13 @@ import { createElement, setAttributes, setStyles } from '@simpleuijs/core';
  * bekerja sama untuk kedua mode scroll dan untuk sel yang belum dirender.
  *
  * Live region (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`)
- * hanya diperbarui saat sel aktif berpindah lewat keyboard; scroll biasa tidak
- * mengubah teksnya. Instruksi keyboard singkat dipasang di elemen tersembunyi
- * yang ditunjuk `aria-describedby` root. Keduanya adalah SAUDARA root di dalam
- * container (bukan anak root) karena anak `role="grid"` hanya boleh berupa
- * row/rowgroup; keduanya dibuang lagi oleh `destroy()`.
+ * diperbarui modul ini saat sel aktif berpindah lewat keyboard; scroll biasa
+ * tidak mengubah teksnya. Renderer juga memakai elemen yang sama untuk
+ * mengumumkan toggle ekspansi (PV-021 bagian 1), tetapi tidak saat
+ * inisialisasi/restore/API. Instruksi keyboard singkat dipasang di elemen
+ * tersembunyi yang ditunjuk `aria-describedby` root. Keduanya adalah SAUDARA
+ * root di dalam container (bukan anak root) karena anak `role="grid"` hanya
+ * boleh berupa row/rowgroup; keduanya dibuang lagi oleh `destroy()`.
  */
 
 /** Sel aktif dalam ruang indeks DATA absolut (header tidak ikut dihitung). */
@@ -450,7 +452,7 @@ export function resolveNextCell(
 export interface PivotGridA11y {
   /** Id elemen instruksi untuk `aria-describedby` root. */
   readonly describedBy: string;
-  /** Elemen live region `role="status"`; hanya diubah navigasi keyboard. */
+  /** Elemen live region `role="status"`; posisi sel atau hasil toggle UI. */
   readonly live: HTMLElement;
   announce(message: string): void;
   dispose(): void;

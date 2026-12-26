@@ -50,7 +50,10 @@ import {
   applyStickyRowHeaderCell,
 } from './pivot-grid-scroll.js';
 import {
-  totalHeaderAriaLabel,
+  pivotHeaderAccessibleName,
+  type PivotA11yField,
+} from './pivot-grid-a11y-labels.js';
+import {
   totalHeaderClassName,
   totalRowClassName,
 } from './pivot-grid-totals.js';
@@ -206,6 +209,8 @@ interface ColumnHeaderCellContext extends ExpansionHeaderContext {
   readonly grandTotalLabel: string;
   readonly columnShift: number;
   readonly columnWidths: readonly number[] | undefined;
+  /** Field poros kolom untuk label hierarki; `undefined` = layout eksplisit. */
+  readonly axisFields: readonly PivotA11yField[] | undefined;
 }
 
 /**
@@ -217,7 +222,8 @@ function createColumnHeaderCell(
   entry: PivotHeaderWindowCell,
   context: ColumnHeaderCellContext,
 ): HTMLElement {
-  const { rowLevels, grandTotalLabel, columnShift, columnWidths } = context;
+  const { rowLevels, grandTotalLabel, columnShift, columnWidths, axisFields } =
+    context;
   const header = createElement('div', {
     className: totalHeaderClassName(entry.cell),
     text: headerText(entry.cell, grandTotalLabel),
@@ -227,7 +233,11 @@ function createColumnHeaderCell(
     'aria-colindex': rowLevels + entry.start + 1,
     'aria-colspan': entry.span,
     'aria-rowspan': entry.cell.rowSpan,
-    'aria-label': totalHeaderAriaLabel(entry.cell, grandTotalLabel),
+    'aria-label': pivotHeaderAccessibleName(
+      entry.cell,
+      axisFields,
+      grandTotalLabel,
+    ),
     'data-pivot-kind': entry.cell.kind,
     'data-field-id': entry.cell.fieldId,
     'data-depth': entry.cell.depth,
@@ -244,6 +254,8 @@ function createColumnHeaderCell(
 interface RowHeaderCellContext extends ExpansionHeaderContext {
   readonly level: number;
   readonly grandTotalLabel: string;
+  /** Field poros baris untuk label hierarki; `undefined` = layout eksplisit. */
+  readonly axisFields: readonly PivotA11yField[] | undefined;
 }
 
 /**
@@ -255,7 +267,7 @@ function createRowHeaderCell(
   entry: PivotHeaderWindowCell,
   context: RowHeaderCellContext,
 ): HTMLElement {
-  const { level, grandTotalLabel } = context;
+  const { level, grandTotalLabel, axisFields } = context;
   const header = createElement('div', {
     className: totalHeaderClassName(entry.cell),
     text: headerText(entry.cell, grandTotalLabel),
@@ -265,7 +277,11 @@ function createRowHeaderCell(
     'aria-colindex': level + 1,
     'aria-colspan': entry.cell.colSpan,
     'aria-rowspan': entry.span,
-    'aria-label': totalHeaderAriaLabel(entry.cell, grandTotalLabel),
+    'aria-label': pivotHeaderAccessibleName(
+      entry.cell,
+      axisFields,
+      grandTotalLabel,
+    ),
     'data-pivot-kind': entry.cell.kind,
     'data-field-id': entry.cell.fieldId,
     'data-depth': entry.cell.depth,
@@ -327,6 +343,8 @@ interface BodyBandContext<T>
   readonly window: PivotWindow;
   readonly headerWindow: PivotHeaderWindow;
   readonly rowShift: number;
+  /** Field poros baris untuk label hierarki; `undefined` = layout eksplisit. */
+  readonly axisFields: readonly PivotA11yField[] | undefined;
 }
 
 /** Band body: header baris bertingkat + sel data untuk baris/kolom window. */
@@ -367,6 +385,7 @@ function buildBodyBand<T>(
           grandTotalLabel,
           groups: context.groups,
           expansion: context.expansion,
+          axisFields: context.axisFields,
         }),
       );
     }
@@ -401,6 +420,9 @@ interface BandContext<T> {
   readonly rowGroups: PivotGroupIndex;
   readonly columnGroups: PivotGroupIndex;
   readonly cellTemplates: PivotCellTemplateManager;
+  /** Field poros untuk label hierarki; kosong untuk layout eksplisit. */
+  readonly rowAxisFields: readonly PivotA11yField[] | undefined;
+  readonly columnAxisFields: readonly PivotA11yField[] | undefined;
 }
 
 /** Bangun kedua band; band kosong tidak dipasang. */
@@ -416,6 +438,7 @@ function buildBands<T>(context: BandContext<T>): HTMLElement[] {
     columnWidths: context.options.columnWidths,
     groups: context.columnGroups,
     expansion: context.expansion,
+    axisFields: context.columnAxisFields,
   });
   if (header !== undefined) bands.push(header);
   const body = buildBodyBand({
@@ -439,6 +462,7 @@ function buildBands<T>(context: BandContext<T>): HTMLElement[] {
     fields: context.options.fields,
     groups: context.rowGroups,
     expansion: context.expansion,
+    axisFields: context.rowAxisFields,
   });
   if (body !== undefined) bands.push(body);
   return bands;
@@ -594,6 +618,13 @@ function renderGridNow<T>(
       rowGroups,
       columnGroups,
       cellTemplates: context.cellTemplates,
+      // Layout eksplisit milik pemanggil tidak dijamin field-nya sejajar dengan
+      // cube, jadi konteks hierarki hanya dipakai untuk layout yang dibangun
+      // renderer sendiri.
+      rowAxisFields:
+        options.layout === undefined ? options.cube.rowFields : undefined,
+      columnAxisFields:
+        options.layout === undefined ? options.cube.columnFields : undefined,
     }),
     managedScroll: context.managedScroll,
     rowHeaderWidth: geometry.rowHeaderWidth,

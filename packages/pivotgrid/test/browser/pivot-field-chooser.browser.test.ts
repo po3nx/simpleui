@@ -244,6 +244,54 @@ describe('PivotFieldChooser — ARIA dan struktur', () => {
     }
   });
 
+  it('tombol field, area, dan region status memiliki nama aksesibel bermakna', async () => {
+    const { container } = mount({
+      fields: [
+        { id: 'region', dataField: 'region', caption: 'Wilayah', area: 'row' },
+        { id: 'kosong', dataField: 'kosong', caption: '   ', area: 'column' },
+      ],
+    });
+    const buttons = fieldButtons(container);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Wilayah',
+      'kosong',
+    ]);
+    for (const button of buttons) {
+      expect((button.textContent ?? '').trim().length).toBeGreaterThan(0);
+      expect(button.tagName).toBe('BUTTON');
+    }
+    for (const section of [
+      ...container.querySelectorAll<HTMLElement>('.sui-pivot__chooser-area'),
+    ]) {
+      const heading = document.getElementById(
+        section.getAttribute('aria-labelledby') ?? '',
+      );
+      expect((heading?.textContent ?? '').trim().length).toBeGreaterThan(0);
+    }
+    const status = container.querySelector<HTMLElement>(
+      '.sui-pivot__chooser-status',
+    );
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.getAttribute('aria-label')).toBe('Status field chooser');
+
+    // Caption kosong jatuh ke id field sehingga tombol tetap bernama; axe
+    // memastikan tidak muncul pelanggaran nama tombol.
+    const results = await axe.run(container, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+    });
+    const serious = results.violations.filter(
+      (violation) =>
+        violation.impact === 'critical' || violation.impact === 'serious',
+    );
+    expect(
+      serious.map((violation) => ({
+        id: violation.id,
+        impact: violation.impact,
+        nodes: violation.nodes.map((node) => node.target),
+      })),
+    ).toEqual([]);
+  });
+
   it('mengelompokkan field per area sesuai urutan array', () => {
     const { container } = mount();
     const sections = [

@@ -7,28 +7,22 @@ import type {
 /**
  * Penanda total PivotGrid (PV-012) — modul internal.
  *
- * Satu tempat untuk dua hal yang sama-sama diturunkan dari `kind` node layout:
- * - kelas CSS pembeda baris/header/sel total, dipakai stylesheet
- *   `src/styles/pivot-grid.css` (bukan mengandalkan `data-*` saja),
- * - nama aksesibel header total.
+ * Satu tempat untuk kelas CSS pembeda baris/header/sel total, diturunkan dari
+ * `kind` node layout dan dipakai stylesheet `src/styles/pivot-grid.css` (bukan
+ * mengandalkan `data-*` saja).
  *
  * Aturan yang dipegang:
  * - Teks yang terlihat TIDAK diubah. Subtotal tetap menampilkan `memberKey`;
  *   grand total tetap menampilkan label opsi (`grandTotalLabel`).
- * - Subtotal hanya mendapat konteks lewat `aria-label` (`"<key> (subtotal)"`)
- *   supaya pembaca layar tidak mengumumkan key yang sama dengan baris data.
- * - Grand total memakai label yang sama dengan teks terlihat.
- * - Header member mengembalikan `undefined` sehingga tidak ada `aria-label`
- *   tambahan; nama tetap diambil dari teks.
+ * - Nama aksesibel header (termasuk konteks hierarki + subtotal/grand total)
+ *   dipusatkan di `pivot-grid-a11y-labels.ts` sejak PV-021 bagian 1; modul ini
+ *   hanya menyediakan kelas visual dan label kelas total.
  * - Total TIDAK dipin/sticky: modul ini hanya memberi kelas visual, tanpa
  *   menyentuh posisi. Sticky tetap milik header (lihat `pivot-grid-scroll.ts`).
  *
  * Modul ini tidak diekspor dari `src/index.ts` dan tidak mengubah
  * `api/types.ts`.
  */
-
-/** Konteks nama aksesibel subtotal; teks yang terlihat tidak diubah. */
-const SUBTOTAL_ARIA_SUFFIX = ' (subtotal)';
 
 /** Kelas baris body menurut `kind` node poros baris. */
 const ROW_TOTAL_CLASS: Partial<Record<PivotLayoutNodeKind, string>> = {
@@ -56,22 +50,6 @@ export function totalHeaderClassName(cell: PivotHeaderCell): string {
   return totalClass === undefined
     ? 'sui-pivot__header-cell'
     : `sui-pivot__header-cell ${totalClass}`;
-}
-
-/**
- * Nama aksesibel header total. Subtotal diberi konteks "(subtotal)"; grand
- * total memakai label opsi yang sama dengan teks terlihat. Header member
- * mengembalikan `undefined` (tanpa `aria-label`).
- */
-export function totalHeaderAriaLabel(
-  cell: PivotHeaderCell,
-  grandTotalLabel: string,
-): string | undefined {
-  if (cell.kind === 'subtotal') {
-    return `${cell.memberKey}${SUBTOTAL_ARIA_SUFFIX}`;
-  }
-  if (cell.kind === 'grand-total') return grandTotalLabel;
-  return undefined;
 }
 
 /**

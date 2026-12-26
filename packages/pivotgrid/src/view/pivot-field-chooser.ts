@@ -114,6 +114,7 @@ class PivotFieldChooserImpl<T> implements PivotFieldChooser<T> {
     this.#status.setAttribute('role', 'status');
     this.#status.setAttribute('aria-live', 'polite');
     this.#status.setAttribute('aria-atomic', 'true');
+    this.#status.setAttribute('aria-label', 'Status field chooser');
 
     this.element.append(title, help, this.#body, this.#status);
     this.element.addEventListener('keydown', this.#onKeyDown);
