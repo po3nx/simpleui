@@ -75,9 +75,10 @@ describePivotGridParity('React', (container): PivotGridHarness => ({
 }));
 ```
 
-- 40 skenario publik: render/hierarki/span, total/subtotal, ekspansi klik dan
+- 41 skenario publik: render/hierarki/span, total/subtotal, ekspansi klik dan
   keyboard, sort/filter/blank/field tersembunyi, state + persistensi, field
-  chooser, `cellTemplate`, event + `cancel()`, ARIA/axe, dan windowing.
+  chooser, `cellTemplate`, format field + locale, event + `cancel()`, ARIA/axe,
+  dan windowing.
 - Fixture: `PIVOT_PARITY_FIELDS`, `PIVOT_PARITY_ROWS`, `pivotParityOptions()`,
   `pivotParityFields()`, `PIVOT_PARITY_WINDOW_FIELDS`, dan
   `createPivotParityWindowRows()`.

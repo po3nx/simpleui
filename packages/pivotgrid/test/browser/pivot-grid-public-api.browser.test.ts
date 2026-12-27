@@ -44,6 +44,13 @@ const BASE_FIELDS: readonly PivotField<Order>[] = [
   { id: 'store', dataField: 'store', caption: 'Toko', area: 'hidden' },
 ];
 
+const FORMATTED_FIELDS: readonly PivotField<Order>[] = BASE_FIELDS.map(
+  (field): PivotField<Order> =>
+    field.id === 'amount'
+      ? { ...field, format: { type: 'currency', precision: 2 } }
+      : field,
+);
+
 const BASE_STORED_FIELDS = [
   { id: 'region', area: 'row' },
   { id: 'city', area: 'row' },
@@ -514,13 +521,14 @@ describe('createPivotGrid — factory publik', () => {
     expect(onExported).not.toHaveBeenCalled();
   });
 
-  it('opsi belum berefek tersimpan tanpa mengubah DOM; cellTemplate kini merender', () => {
+  it('opsi belum berefek tersimpan tanpa mengubah DOM; locale dan cellTemplate kini berefek', () => {
     const onExported = vi.fn();
     const exported = {
       enabled: true,
       formats: ['csv', 'xlsx'] as const,
     };
     const { api } = mount({
+      fields: FORMATTED_FIELDS,
       locale: 'id-ID',
       rtlEnabled: true,
       export: exported,
@@ -531,24 +539,35 @@ describe('createPivotGrid — factory publik', () => {
     expect(api.option('export')).toEqual(exported);
     expect(api.option('onExported')).toBe(onExported);
     expect(api.element.getAttribute('dir')).toBeNull();
-    expect(api.element.getAttribute('lang')).toBeNull();
+    expect(api.element.getAttribute('lang')).toBe('id-ID');
     expect(onExported).not.toHaveBeenCalled();
 
     const initialHtml = api.element.innerHTML;
     const initialCell = queryAll(api.element, '[role="gridcell"]')[0];
-    api.option('locale', 'en-US');
+    const initialText = initialCell?.textContent ?? '';
+    expect(initialText).toContain(',');
+
+    // rtlEnabled/export/onExported tetap inert.
     api.option('rtlEnabled', false);
     api.option('export', { enabled: false, formats: ['csv'] });
     api.option('onExported', onExported);
-    expect(api.option('locale')).toBe('en-US');
     expect(api.option('rtlEnabled')).toBe(false);
     expect(api.option('export')).toEqual({ enabled: false, formats: ['csv'] });
     expect(api.option('onExported')).toBe(onExported);
     expect(api.element.getAttribute('dir')).toBeNull();
-    expect(api.element.getAttribute('lang')).toBeNull();
+    expect(api.element.getAttribute('lang')).toBe('id-ID');
     expect(onExported).not.toHaveBeenCalled();
     expect(api.element.innerHTML).toBe(initialHtml);
     expect(queryAll(api.element, '[role="gridcell"]')[0]).toBe(initialCell);
+
+    // locale kini berefek: format + `lang` berubah dan sel dirender ulang.
+    api.option('locale', 'en-US');
+    expect(api.option('locale')).toBe('en-US');
+    expect(api.element.getAttribute('lang')).toBe('en-US');
+    const usCell = queryAll(api.element, '[role="gridcell"]')[0];
+    expect(usCell).not.toBe(initialCell);
+    expect(usCell?.textContent).not.toBe(initialText);
+    expect(usCell?.textContent).toMatch(/^\$/);
 
     // Opsi publik `cellTemplate` kini berefek: renderer dipanggil per sel.
     const template = vi.fn((container: HTMLElement) => {

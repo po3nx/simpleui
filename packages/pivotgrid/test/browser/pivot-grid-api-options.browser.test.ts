@@ -47,6 +47,13 @@ const BASE_FIELDS: readonly PivotField<Order>[] = [
   { id: 'store', dataField: 'store', caption: 'Toko', area: 'hidden' },
 ];
 
+const FORMATTED_FIELDS: readonly PivotField<Order>[] = BASE_FIELDS.map(
+  (field): PivotField<Order> =>
+    field.id === 'amount'
+      ? { ...field, format: { type: 'currency', precision: 2 } }
+      : field,
+);
+
 const BASE_STORED_FIELDS = [
   { id: 'region', area: 'row' },
   { id: 'city', area: 'row' },
@@ -471,23 +478,25 @@ describe('PivotGridView — option getter/setter (langkah 2)', () => {
     });
   });
 
-  it('opsi belum didukung tersimpan tanpa mengubah DOM; cellTemplate kini berefek', () => {
-    const { view } = mountData();
+  it('opsi belum didukung tersimpan tanpa mengubah DOM; locale dan cellTemplate kini berefek', () => {
+    const { view } = mountData({ fields: FORMATTED_FIELDS });
     const initialHtml = view.element.innerHTML;
     const initialCell = queryAll(view.element, '[role="gridcell"]')[0];
+    const initialText = initialCell?.textContent ?? '';
+    expect(initialText).toMatch(/^\$/);
+    expect(view.element.getAttribute('lang')).toBeNull();
     const exported = {
       enabled: true,
       formats: ['csv', 'xlsx'] as const,
     };
     const onExported = vi.fn();
 
+    // rtlEnabled/export/onExported tetap inert: tidak ada render/DOM berubah.
     view.option('rtlEnabled', true);
-    view.option('locale', 'id-ID');
     view.option('export', exported);
     view.option('onExported', onExported);
 
     expect(view.option('rtlEnabled')).toBe(true);
-    expect(view.option('locale')).toBe('id-ID');
     expect(view.option('export')).toEqual(exported);
     expect(view.option('onExported')).toBe(onExported);
     expect(onExported).not.toHaveBeenCalled();
@@ -495,6 +504,23 @@ describe('PivotGridView — option getter/setter (langkah 2)', () => {
     expect(view.element.getAttribute('lang')).toBeNull();
     expect(view.element.innerHTML).toBe(initialHtml);
     expect(queryAll(view.element, '[role="gridcell"]')[0]).toBe(initialCell);
+
+    // locale kini berefek: teks terformat + `lang` berubah dan sel dirender
+    // ulang. Kontrak getter/setter tetap.
+    view.option('locale', 'id-ID');
+    expect(view.option('locale')).toBe('id-ID');
+    expect(view.element.getAttribute('lang')).toBe('id-ID');
+    const localizedCell = queryAll(view.element, '[role="gridcell"]')[0];
+    expect(localizedCell).not.toBe(initialCell);
+    expect(localizedCell?.textContent).not.toBe(initialText);
+    expect(localizedCell?.textContent).toContain(',');
+
+    view.option('locale', 'en-US');
+    expect(view.option('locale')).toBe('en-US');
+    expect(view.element.getAttribute('lang')).toBe('en-US');
+    expect(queryAll(view.element, '[role="gridcell"]')[0]?.textContent).toBe(
+      initialText,
+    );
 
     // cellTemplate sudah didukung: opsi ini merender isi sel lewat renderer.
     const cellTemplate = vi.fn((container: HTMLElement) => {

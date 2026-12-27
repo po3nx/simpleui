@@ -1,8 +1,13 @@
 import { createElement, setAttributes } from '@simpleuijs/core';
 import type { TemplateRenderer } from '@simpleuijs/core';
 
-import type { PivotCellPreparedEvent, PivotField } from '../api/types.js';
+import type {
+  PivotCellPreparedEvent,
+  PivotField,
+  PivotFormat,
+} from '../api/types.js';
 import type { PivotCube } from '../data/cube.js';
+import { formatPivotValue } from '../model/format.js';
 import type { PivotLayoutNode } from '../model/layout.js';
 
 import {
@@ -16,11 +21,15 @@ import { totalDataCellClassName } from './pivot-grid-totals.js';
 /**
  * Pembuatan sel data PivotGrid + integrasi `cellTemplate` — internal.
  *
- * Sel tanpa template memakai teks default `textContent`. Sel bertemplate
- * mendapat container berupa elemen sel itu sendiri; renderer dipanggil lewat
+ * Sel tanpa template memakai teks default `textContent` hasil formatter field
+ * measure (`formatPivotValue`) dengan locale grid; tanpa `format` teks tetap
+ * `String(value)` seperti sebelumnya. Sel bertemplate mendapat container
+ * berupa elemen sel itu sendiri; renderer dipanggil lewat
  * `PivotCellTemplateManager` (update saat sel sama dirender ulang, dispose
- * saat keluar window/diganti). `onCellPrepared` selalu dipanggil setelah
- * template terpasang/di-update sehingga callback melihat DOM akhir.
+ * saat keluar window/diganti) dan selalu menerima nilai MENTAH. Bila template
+ * gagal, fallback teks memakai teks terformat yang sama dengan sel tanpa
+ * template. `onCellPrepared` selalu dipanggil setelah template
+ * terpasang/di-update sehingga callback melihat DOM akhir.
  */
 
 export interface DataCellContext<T> {
@@ -43,6 +52,10 @@ export interface DataCellContext<T> {
   readonly cellTemplates: PivotCellTemplateManager;
   readonly data: readonly T[] | undefined;
   readonly fields: readonly PivotField<T>[] | undefined;
+  /** Locale opsi grid untuk formatter teks sel; `undefined` → default `en`. */
+  readonly locale: string | undefined;
+  /** `format` field measure aktif; `undefined` = teks mentah lama. */
+  readonly measureFormat: PivotFormat | undefined;
 }
 
 export interface RowCellContext<T> extends DataCellContext<T> {
@@ -109,7 +122,13 @@ export function createDataCell<T>(
       ? null
       : cubeCell?.values[context.measureId];
   const value = raw === null || raw === undefined ? null : raw;
-  const fallbackText = value === null ? '' : String(value);
+  // Total/subtotal/grand total memakai jalur sel yang sama sehingga ikut
+  // format measure aktif. `undefined` sudah dinormalkan ke `null` di atas.
+  const fallbackText = formatPivotValue(
+    value,
+    context.measureFormat,
+    context.locale,
+  );
   const template = context.cellTemplate;
   let cell: HTMLElement;
   if (template === undefined) {

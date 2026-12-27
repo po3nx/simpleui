@@ -258,9 +258,10 @@ import {
  *   `layoutOptions`; `fields`/`dataSource`/`expandAll` membangun ulang layout
  *   dan memangkas path ekspansi yang tidak valid. `cellTemplate` memasang
  *   template sel data (update saat sel sama dirender ulang, dispose saat sel
- *   keluar window/template diganti/destroy). `rtlEnabled`, `locale`, `export`,
- *   `onExported`, dan `dataSource` non-array disimpan untuk getter tetapi
- *   belum diterapkan ke DOM.
+ *   keluar window/template diganti/destroy). `locale` diteruskan ke formatter
+ *   teks sel dan dipasang sebagai atribut `lang` root (render ulang saat
+ *   berubah). `rtlEnabled`, `export`, `onExported`, dan `dataSource` non-array
+ *   disimpan untuk getter tetapi belum diterapkan ke DOM.
  * - `refresh()` dan `repaint()` setara: render ulang dari cube/layout/opsi saat
  *   ini. `beginUpdate()`/`endUpdate()` menunda render (nested) dan
  *   menggabungkannya satu kali di `endUpdate()` terluar memakai scheduler core;
@@ -392,8 +393,9 @@ export interface PivotGridViewOptions<T = unknown> {
    * ke `data`; `DataStore`/`PivotStore` disimpan tanpa diterapkan sampai
    * langkah remote. `showGrandTotals`/`grandTotalsPosition`/`showSubtotals`
    * dipetakan ke `layoutOptions`. `cellTemplate` diteruskan ke renderer sel
-   * data. `rtlEnabled`/`locale`/`export`/`onExported` disimpan dan
-   * dikembalikan getter tanpa efek DOM.
+   * data. `locale` diteruskan ke formatter teks sel + atribut `lang` root;
+   * `rtlEnabled`/`export`/`onExported` disimpan dan dikembalikan getter tanpa
+   * efek DOM.
    */
   readonly dataSource?: PivotDataSourceInput<T> | PivotStore | undefined;
   readonly showGrandTotals?: PivotGridOptions<T>['showGrandTotals'] | undefined;
@@ -1311,6 +1313,14 @@ class PivotGridViewImpl<T> implements PivotGridView<T> {
         this.#options = {
           ...this.#options,
           cellTemplate: value as PivotGridViewOptions<T>['cellTemplate'],
+        };
+        this.#render();
+        return true;
+      case 'locale':
+        // Locale memengaruhi teks sel terformat + atribut `lang` root.
+        this.#options = {
+          ...this.#options,
+          locale: value as PivotGridViewOptions<T>['locale'],
         };
         this.#render();
         return true;
