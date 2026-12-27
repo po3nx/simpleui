@@ -1,4 +1,4 @@
-import { setAttributes } from '@simpleuijs/core';
+import { resolveLocale, setAttributes } from '@simpleuijs/core';
 
 import type { PivotLayout } from '../model/layout.js';
 import type { PivotWindow } from '../model/viewport.js';
@@ -13,7 +13,7 @@ import type { ResolvedPivotGridViewOptions } from './pivot-grid-view.js';
  * Modul ini memisahkan tiga hal yang selalu dihitung dari window/opsi yang
  * sama, supaya `pivot-grid-render.ts` tetap fokus pada pembangunan band:
  * - atribut ARIA root (`role=grid`, hitungan absolut, `tabindex`,
- *   `aria-describedby`, `aria-activedescendant`),
+ *   `aria-describedby`, `aria-activedescendant`, `lang` locale),
  * - CSS variable geometri yang dibaca `src/styles/pivot-grid.css`,
  * - lebar kolom per sel untuk `columnWidths`.
  *
@@ -156,10 +156,19 @@ export function applyGridAttributes<T>(
   options: ResolvedPivotGridViewOptions<T>,
   state: GridAriaState,
 ): void {
+  // `lang` hanya dipasang bila opsi `locale` diberikan; tanpa opsi, perilaku
+  // default deterministik tetap `en` (formatter) tanpa atribut `lang`. Nilai
+  // dinormalkan lewat resolver core agar locale invalid tidak menghasilkan
+  // `lang` yang tidak sah (tetap `en`, sama dengan formatter).
+  const lang =
+    options.locale === undefined || options.locale === ''
+      ? undefined
+      : resolveLocale([options.locale]);
   setAttributes(element, {
     role: 'grid',
     // Model fokus bagian 3b: satu tab stop di root + aria-activedescendant.
     tabindex: 0,
+    lang,
     'aria-label': options.label ?? DEFAULT_LABEL,
     'aria-describedby': state.describedBy,
     'aria-activedescendant': activeCellId(state),

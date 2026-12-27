@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- registry 40 skenario parity PivotGrid; urutan skenario sengaja satu berkas. */
+/* eslint-disable max-lines -- registry 41 skenario parity PivotGrid; urutan skenario sengaja satu berkas. */
 import type {
   TemplateContext,
   TemplateHandle,
@@ -1486,6 +1486,40 @@ async function scenarioWindowing(
   expect(container.querySelector('.sui-pivot__toolbar')).toBeNull();
 }
 
+async function scenarioFormatting(
+  harness: PivotGridHarness,
+  container: HTMLElement,
+): Promise<void> {
+  // number: precision 2 + grouping, locale default deterministik `en`.
+  await harness.mount(
+    pivotParityOptions({
+      fields: pivotParityFields({
+        amount: { format: { type: 'number', precision: 2 } },
+      }),
+    }),
+  );
+  expect(dataCells(container).map((cell) => cell.textContent)).toContain(
+    '97.00',
+  );
+  expect(gridOf(container).getAttribute('lang')).toBeNull();
+
+  // currency + locale id-ID: teks terformat berubah dan `lang` mengikuti opsi.
+  await harness.update(
+    pivotParityOptions({
+      fields: pivotParityFields({
+        amount: {
+          format: { type: 'currency', currency: 'USD', precision: 2 },
+        },
+      }),
+      locale: 'id-ID',
+    }),
+  );
+  expect(dataCells(container).map((cell) => cell.textContent)).toContain(
+    'US$97,00',
+  );
+  expect(gridOf(container).getAttribute('lang')).toBe('id-ID');
+}
+
 const SCENARIOS: readonly Scenario[] = [
   { name: '1. render dasar header + data', run: scenarioBasic },
   { name: '2. hierarki baris bertingkat', run: scenarioRowHierarchy },
@@ -1563,13 +1597,17 @@ const SCENARIOS: readonly Scenario[] = [
     name: '40. windowing dataset besar + destroy membersihkan DOM',
     run: scenarioWindowing,
   },
+  {
+    name: '41. format field + locale berefek pada teks sel',
+    run: scenarioFormatting,
+  },
 ];
 
 function registerScenarios(
   label: string,
   createHarness: PivotGridHarnessFactory,
 ): void {
-  describe(`${label} — pivot grid parity (40 skenario)`, () => {
+  describe(`${label} — pivot grid parity (41 skenario)`, () => {
     beforeEach(() => {
       window.localStorage.clear();
       window.sessionStorage.clear();

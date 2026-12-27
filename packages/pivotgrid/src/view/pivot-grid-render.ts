@@ -441,10 +441,18 @@ function buildBands<T>(context: BandContext<T>): HTMLElement[] {
     axisFields: context.columnAxisFields,
   });
   if (header !== undefined) bands.push(header);
+  const measureField =
+    context.measureId === undefined
+      ? undefined
+      : context.options.cube.measures.find(
+          (field) => field.id === context.measureId,
+        );
   const body = buildBodyBand({
     layout: context.layout,
     cube: context.options.cube,
     measureId: context.measureId,
+    measureFormat: measureField?.format,
+    locale: context.options.locale,
     rowLevels: context.rowLevels,
     columnLevels: context.columnLevels,
     grandTotalLabel: context.grandTotalLabel,
