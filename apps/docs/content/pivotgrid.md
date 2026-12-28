@@ -157,13 +157,58 @@ API juga menyediakan `element` untuk elemen grid. `createPivotGrid<T>` menerima
 `PivotGridOptions<T>` dan elemen container opsional, lalu mengembalikan
 `PivotGridApi<T>`.
 
+## Format sel
+
+Tambahkan `format` pada definisi field data untuk memformat angka, mata uang,
+atau tanggal. Opsi `locale` menentukan locale pemformatan dan atribut `lang` pada
+elemen root grid:
+
+```ts
+const fields = [
+  {
+    id: 'sales',
+    dataField: 'sales',
+    area: 'data' as const,
+    format: { type: 'number', precision: 0 },
+  },
+  {
+    id: 'price',
+    dataField: 'price',
+    area: 'data' as const,
+    format: { type: 'currency', currency: 'EUR', precision: 2 },
+  },
+  {
+    id: 'date',
+    dataField: 'date',
+    area: 'row' as const,
+    format: { type: 'date', dateStyle: 'long' },
+  },
+];
+
+createPivotGrid({ dataSource, fields, locale: 'id-ID' }, container);
+```
+
+Tanpa `format`, nilai ditampilkan sebagai `String(value)`. Format number,
+currency, dan percent memakai `Intl` (percent mengalikan nilai, misalnya `0.25`
+menjadi `25%`); mata uang default `USD`. Tanggal menerima `Date` atau string ISO
+berzona waktu dan memakai `dateStyle: 'medium'` secara default. Locale default
+adalah `en`; locale tidak valid kembali ke `en`. Nilai null/kosong atau tidak
+valid ditampilkan mentah/kosong tanpa error. Format berlaku pada total, subtotal,
+dan grand total. `cellTemplate` dan `onCellPrepared` tetap menerima nilai mentah,
+bukan teks hasil format.
+
 ## Batasan saat ini
 
 - `dataSource` hanya mendukung array lokal. `DataStore`/`PivotStore` remote
   belum didukung; sumber non-array membuat error saat konstruksi.
 - `drillDown` melempar error; `exportToCsv` dan `exportToExcel` menolak Promise.
 - `onExported` tidak pernah dipanggil dan opsi `export` belum berefek.
-- `rtlEnabled` dan `locale` belum berefek. `cellTemplate` sudah berfungsi.
+- `rtlEnabled` dan conditional formatting belum didukung. `locale` kini didukung.
+- Aksesibilitas mencakup pengumuman expand/collapse melalui live region dan
+  `aria-label` header yang menunjukkan tingkat hierarki.
+
+Testing parity adapter tersedia untuk kontributor melalui
+`@simpleuijs/testing/pivot-grid-parity`.
 
 API model `buildPivotLayout`, `computePivotWindow`, dan
 `computePivotHeaderWindow` tetap tersedia untuk konsumen yang ingin mengolah
