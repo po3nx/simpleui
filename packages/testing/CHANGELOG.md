@@ -1,5 +1,27 @@
 # @simpleuijs/testing
 
+## 1.5.0
+
+### Minor Changes
+
+- 325b334: Tambah harness parity PivotGrid generik (`@simpleuijs/testing/pivot-grid-parity`)
+  dengan 41 skenario publik dan fixture deterministik untuk adapter React, Vue,
+  Angular, dan vanilla, serta perbaikan windowing PivotGrid: scrollport managed
+  berukuran auto tidak lagi memakai tinggi konten render sebelumnya saat
+  update/ekspansi, sehingga baris baru tidak terpotong.
+
+### Patch Changes
+
+- 966f3c4: Rilis `1.4.0`: rilis minor karena permukaan publik PivotGrid bertambah — adapter React, Vue, Angular, dan vanilla (termasuk plugin jQuery `simpleuiPivotGrid`) mengekspor komponen/factory PivotGrid beserta tipe propsnya, `@simpleuijs/pivotgrid` mengekspor opsi `cellTemplate` dan tipe `PivotCellTemplateContext`, serta adapter Vue menambah slot scoped `#cell`. Seluruh 11 paket pada fixed group naik bersama ke `1.4.0`. Changeset ini juga menjaga job Changeset tetap hijau karena PR rilis menyentuh `src` (konstanta `VERSION`). Publish dilakukan terpisah lewat tag `v1.4.0`, bukan oleh PR ini.
+- Updated dependencies [325b334]
+- Updated dependencies [facd625]
+- Updated dependencies [37dde7e]
+- Updated dependencies [2822981]
+- Updated dependencies [15d323e]
+- Updated dependencies [966f3c4]
+  - @simpleuijs/pivotgrid@1.5.0
+  - @simpleuijs/core@1.5.0
+
 ## 1.4.0
 
 ### Patch Changes

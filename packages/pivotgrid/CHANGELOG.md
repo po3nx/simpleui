@@ -1,5 +1,30 @@
 # @simpleuijs/pivotgrid
 
+## 1.5.0
+
+### Minor Changes
+
+- 37dde7e: Integrasikan formatter nilai ke renderer PivotGrid (PV-015 bagian 2): field area `data` dengan `format` kini menampilkan teks terformat (number/decimal/currency/percent/date) pada sel data, subtotal, dan grand total. Template sel tetap menerima nilai mentah; fallback error template memakai teks terformat. Opsi `locale` kini berefek pada format teks sel dan dipasang sebagai atribut `lang` root grid (tanpa opsi `locale`, teks default deterministik `en` dan tanpa `lang`). Tanpa `format`, perilaku teks lama dipertahankan.
+
+### Patch Changes
+
+- 325b334: Tambah harness parity PivotGrid generik (`@simpleuijs/testing/pivot-grid-parity`)
+  dengan 41 skenario publik dan fixture deterministik untuk adapter React, Vue,
+  Angular, dan vanilla, serta perbaikan windowing PivotGrid: scrollport managed
+  berukuran auto tidak lagi memakai tinggi konten render sebelumnya saat
+  update/ekspansi, sehingga baris baru tidak terpotong.
+- facd625: Tambahkan formatter nilai murni internal untuk angka/tanggal (PV-015 bagian 1): `formatPivotValue` menangani `number`/`decimal`/`currency`/`percent`/`date` dengan default locale `en`, currency `USD`, tanggal UTC, fallback teks aman, dan cache formatter per locale/format. Formatter belum diintegrasikan ke renderer; opsi `locale` dan `field.format` belum berefek pada tampilan grid.
+- 2822981: Tingkatkan aksesibilitas PivotGrid: live region mengumumkan hasil toggle ekspansi UI
+  (klik/keyboard) dengan label hierarki tanpa mengumumkan inisialisasi, restore, scroll,
+  atau method API; header memakai `aria-label` berhierarki (bukan `aria-level`/treegrid)
+  sehingga member bernama sama di level berbeda dapat dibedakan; `aria-sort` tidak
+  dipasang karena tidak ada sorting kolom interaktif; dan label field chooser/status
+  diperjelas.
+- 15d323e: Tingkatkan dukungan kontras paksa PivotGrid (`forced-colors: active`): permukaan, border, header, corner sticky, total, sel aktif, dialog, tombol, dan drop target memakai system colors (`Canvas`, `CanvasText`, `Highlight`, `HighlightText`, `ButtonText`, `GrayText`) sehingga tetap terbaca dan terbedakan; teks di atas latar `Highlight` memakai `HighlightText`; cincin fokus `:focus-visible` tetap terlihat untuk root grid, sel aktif, dialog, dan tombol. Uji browser mengemulasikan forced-colors lewat CDP dan memeriksa computed style serta axe 0 critical/serious.
+- 966f3c4: Rilis `1.4.0`: rilis minor karena permukaan publik PivotGrid bertambah — adapter React, Vue, Angular, dan vanilla (termasuk plugin jQuery `simpleuiPivotGrid`) mengekspor komponen/factory PivotGrid beserta tipe propsnya, `@simpleuijs/pivotgrid` mengekspor opsi `cellTemplate` dan tipe `PivotCellTemplateContext`, serta adapter Vue menambah slot scoped `#cell`. Seluruh 11 paket pada fixed group naik bersama ke `1.4.0`. Changeset ini juga menjaga job Changeset tetap hijau karena PR rilis menyentuh `src` (konstanta `VERSION`). Publish dilakukan terpisah lewat tag `v1.4.0`, bukan oleh PR ini.
+- Updated dependencies [966f3c4]
+  - @simpleuijs/core@1.5.0
+
 ## 1.4.0
 
 ### Minor Changes
